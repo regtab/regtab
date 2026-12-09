@@ -16,12 +16,12 @@ and interprets the match into a relational **recordset**:
 TableSyntax → RtlCompiler/TablePattern → AtpMatcher → TableInterpreter → Recordset
 ```
 
-**RegTab 0.7.8** adds complete hierarchical ATP backtracking and retry after
-soft semantic failures. A conservative fast path and snapshot-based rollback
-keep ordinary matching close to 0.7.4 performance, with reduced allocation for row coordinates
-and structure application. This release fixes fast-path delegation to complete
-hierarchical search when greedy nested partitioning leaves a repeated subtable
-or subrow below its minimum repetition count. It includes the
+**RegTab 0.7.9** is the first release under the RegTab / regtab name. Apart
+from the package and module rename, it preserves the established API and behavior.
+The matching engine provides complete hierarchical ATP backtracking and retry
+after soft semantic failures. A conservative fast path and snapshot-based
+rollback keep ordinary matching close to 0.7.4 performance, with reduced
+allocation for row coordinates and structure application. It includes the
 embedded RTL DSL `regtab.dsl`. Python-side extras include
 `AtpMatcher.match_many` (parallel batch matching), `TableInterpreter.with_num_threads`
 (opt-in parallel interpretation), `Recordset.to_pandas()`, `Recordset.to_csv()`, `RtlCompileError.line`/`.col` attributes,
@@ -242,7 +242,7 @@ introduced here first and then ported to jRegTab. RTL language changes follow
 the same process: they are developed in RegTab first, then ported to jRegTab
 together with the corresponding grammar and conformance updates.
 
-RegTab 0.7.8 is API-compatible with jRegTab 0.7.1 and uses the shared test
+RegTab 0.7.9 is API-compatible with jRegTab 0.7.1 and uses the shared test
 corpus. The embedded RTL DSL `regtab.dsl` is a port of jRegTab's
 `ru.icc.regtab.dsl` (added upstream in jRegTab 0.3.0).
 
