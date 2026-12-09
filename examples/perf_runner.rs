@@ -3,21 +3,21 @@
 //! perf_runner -- <pattern.rtl> <input.csv> [output.csv] [--repeat N]
 //! [--threads N] [--jobs-per-thread N] [--profile]`.
 //!
-//! Mirrors `python -m pyregtab.runner`: RFC 4180 input (universal newlines),
+//! Mirrors `python -m regtab.runner`: RFC 4180 input (universal newlines),
 //! `RECORD_FIRST`, every output field double-quoted, LF. Prints the median
 //! of each phase over `--repeat` runs (default 1) to stderr. Synthetic modes:
 //! `--synthetic N [--shared-values]` and `--synthetic-join N` bypass CSV/RTL and
 //! exercise large independent recordsets directly.
 
-use pyregtab::csv::{parse_csv, universal_newlines};
-use pyregtab::interp::{interpret, interpret_profile, interpret_timed, InterpreterCfg};
-use pyregtab::matcher::match_atp;
-use pyregtab::recordset::RecordsetCore;
-use pyregtab::rtl::{compile, BindingsCore};
-use pyregtab::semantics::{ActionInst, ActionTemplate, CandidateScope, CellItem, CtxItem, Interval, ItemId, OpInst, ProviderInst, SemanticsCore};
-use pyregtab::spec::{CellKind, CtxKind, FilterCond, FilterTerm, ItemType, RecordKey, TraversalOrder, UNBOUNDED};
-use pyregtab::syntax::SyntaxCore;
-use pyregtab::util::Text;
+use regtab::csv::{parse_csv, universal_newlines};
+use regtab::interp::{interpret, interpret_profile, interpret_timed, InterpreterCfg};
+use regtab::matcher::match_atp;
+use regtab::recordset::RecordsetCore;
+use regtab::rtl::{compile, BindingsCore};
+use regtab::semantics::{ActionInst, ActionTemplate, CandidateScope, CellItem, CtxItem, Interval, ItemId, OpInst, ProviderInst, SemanticsCore};
+use regtab::spec::{CellKind, CtxKind, FilterCond, FilterTerm, ItemType, RecordKey, TraversalOrder, UNBOUNDED};
+use regtab::syntax::SyntaxCore;
+use regtab::util::Text;
 use std::io::Write;
 use std::sync::Arc;
 use std::time::Instant;

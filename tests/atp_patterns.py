@@ -3,7 +3,7 @@ jRegTab's AtpTaskNNNTest.java fluent builders (see tools/translate_atp.py).
 Do not edit by hand except to fix translation issues."""
 
 # flake8: noqa
-from pyregtab import (
+from regtab import (
     ActionSpec,
     AtomicContentSpec,
     CellMatchCondition,

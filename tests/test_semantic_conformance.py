@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from task_runner import CONFORMANCE, FLEXIBLE, STRICT, assert_matches, load_recordset, load_table
 
-from pyregtab import AtpMatcher, RtlCompiler, SchemaConstructionStrategy, TableInterpreter
+from regtab import AtpMatcher, RtlCompiler, SchemaConstructionStrategy, TableInterpreter
 
 SEMANTIC = CONFORMANCE / "semantic"
 

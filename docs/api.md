@@ -1,16 +1,16 @@
 # API reference
 
-The public Python API of pyRegTab mirrors the jRegTab (Java) API 1:1 in classes
+The public Python API of RegTab mirrors the jRegTab (Java) API 1:1 in classes
 and semantics; method names follow PEP 8 (`snake_case`). Everything is exported
-from the top-level `pyregtab` package; the implementation lives in the native
-core `pyregtab._core` (Rust). Full signatures are in the bundled type stubs
-(`pyregtab/_core.pyi`).
+from the top-level `regtab` package; the implementation lives in the native
+core `regtab._core` (Rust). Full signatures are in the bundled type stubs
+(`regtab/_core.pyi`).
 
 ## Pipeline entry points
 
 | Class / function | Role |
 |---|---|
-| `RtlCompiler.compile(rtl, bindings=None)` / `pyregtab.compile(...)` | RTL string → `TablePattern`; raises `RtlCompileError` with source position (`.line` 1-based, `.col` 0-based, both `None` when unknown) |
+| `RtlCompiler.compile(rtl, bindings=None)` / `regtab.compile(...)` | RTL string → `TablePattern`; raises `RtlCompileError` with source position (`.line` 1-based, `.col` 0-based, both `None` when unknown) |
 | `AtpMatcher.match(pattern, syntax, context_items=None)` | `TablePattern` × `TableSyntax` → `InterpretableTable \| None` |
 | `AtpMatcher.match_many(pattern, syntaxes, context_items=None)` | batch form of `match`: `list[InterpretableTable \| None]` in input order, matched in parallel on an internal thread pool (GIL released) |
 | `TableInterpreter().interpret(itm)` | `InterpretableTable` → `Recordset` |
@@ -58,7 +58,7 @@ sequentially under the GIL, like `match`.
 |---|---|
 | `TableSyntax(num_rows, num_cols)` | grid of pre-created cells; `cell(r, c)`, `row(i)`, `rows()`, `subtables()`, `all_cells()`, `define_subtables(*starts)`, `define_subrow(row, c0, c1)` |
 | `TableSyntax.from_rows(rows, *, num_cols=None)` | the grid from rows of cell texts in one call (`num_cols` defaults to the widest row; shorter rows are padded with empty cells) |
-| `TableSyntax.from_csv(path)`, `TableSyntax.from_csv_text(text)` | the grid from a CSV file (UTF-8, universal newlines) or text with the CLI runner's rules — RFC 4180 (quoted fields may hold commas, doubled quotes and line breaks), empty lines skipped, ragged rows padded; `pyregtab.runner.parse_csv(text)` returns the parsed rows |
+| `TableSyntax.from_csv(path)`, `TableSyntax.from_csv_text(text)` | the grid from a CSV file (UTF-8, universal newlines) or text with the CLI runner's rules — RFC 4180 (quoted fields may hold commas, doubled quotes and line breaks), empty lines skipped, ragged rows padded; `regtab.runner.parse_csv(text)` returns the parsed rows |
 | `Cell` | properties: `text` (get/set, plus `set_text()`), `text_blank`, `text_multiline`, `text_indent`, `row`, `col`, `pos`, `bbox`, `merged`, formatting (`font_*`, `horz_align`, `vert_align`, borders, `bg_color`, `fg_color`, `rotation`), structure (`parent_row`, `subtable`, `subrow`) |
 | `Row`, `Subrow`, `Subtable` | structural handles (`subrows()`, `cells()`, `rows()`) |
 | `GridPosition`, `BoundingBox`, `CellColor` | value types; enums `FontFamily`, `HorizontalAlignment`, `VerticalAlignment` |
@@ -126,7 +126,7 @@ GIL-release fast path.
 
 ## Embedded RTL DSL
 
-`pyregtab.dsl` is a fluent, RTL-like layer over the ATP factories above:
+`regtab.dsl` is a fluent, RTL-like layer over the ATP factories above:
 `table/subtable/row/subrow/cell`, atoms `val/attr/aux`, actions `rec/avp/join/
 fill/prefix/suffix`, provider constants (`ST`, `COL`, `C(n)`, …) with
 `.and_()/.or_()/.card()/.unbounded()` and traversal methods, and `where(...)`

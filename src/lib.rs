@@ -1,5 +1,5 @@
-//! pyRegTab native core: a Rust port of jRegTab (RTL compiler, ATP matcher,
-//! table interpreter) exposed to Python as `pyregtab._core`.
+//! RegTab native core: a Rust port of jRegTab (RTL compiler, ATP matcher,
+//! table interpreter) exposed to Python as `regtab._core`.
 
 pub mod csv;
 pub mod interp;

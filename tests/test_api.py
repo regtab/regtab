@@ -3,7 +3,7 @@ interpreter options, transformations (ports of scattered jRegTab unit tests)."""
 
 import pytest
 
-from pyregtab import (
+from regtab import (
     AnchorAttributeAtPosition,
     AtpMatcher,
     Bindings,
@@ -131,7 +131,7 @@ def test_transformations():
 
 
 def test_custom_cell_predicate_matching():
-    from pyregtab import (
+    from regtab import (
         AtomicContentSpec,
         CellMatchCondition,
         CellPattern,
@@ -181,7 +181,7 @@ def test_parallel_matching_releases_gil():
 
 def test_serializer_and_repr():
     p = rtl_compile("[ [VAL : ST*->REC] [VAL] ]")
-    from pyregtab import AtpToRtlSerializer
+    from regtab import AtpToRtlSerializer
 
     s = AtpToRtlSerializer.serialize(p)
     assert "REC" in s and s.startswith("[")

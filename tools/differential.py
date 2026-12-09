@@ -1,5 +1,5 @@
 """Differential test against jRegTab (plan §7.3): compares the recordsets
-produced by pyRegTab with a JSONL dump produced by the reference Java
+produced by RegTab with a JSONL dump produced by the reference Java
 implementation (see RecordsetDumpMain.java) on the full fixture corpus.
 
 Usage: python tools/differential.py <java_dump.jsonl> [threads]
@@ -17,7 +17,7 @@ from task_runner import (  # noqa: E402
     load_table,
 )
 
-from pyregtab import AtpMatcher, SchemaConstructionStrategy, TableInterpreter  # noqa: E402
+from regtab import AtpMatcher, SchemaConstructionStrategy, TableInterpreter  # noqa: E402
 
 
 def py_result(task_id: str, variant: int, threads: int = 1):

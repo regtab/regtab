@@ -51,14 +51,14 @@ jobs:
         run: |
           pip install maturin pytest
           maturin build --release --out dist
-          pip install --no-index --find-links dist pyregtab
+          pip install --no-index --find-links dist regtab
       - name: Run test suite (150 tasks + conformance + round-trip)
         run: pytest tests -q
 
   differential:
     # Differential test against the reference Java implementation (plan
     # §7.3): compiles jRegTab at the pinned tag, dumps its recordsets for all
-    # task variants, and compares them cell-by-cell with pyRegTab. Manual
+    # task variants, and compares them cell-by-cell with RegTab. Manual
     # trigger (workflow_dispatch) because it needs the JREGTAB_TOKEN secret
     # with read access to the private regtab/jregtab repository.
     if: github.event_name == 'workflow_dispatch'
@@ -88,11 +88,11 @@ jobs:
           java -cp "jregtab/target/test-classes:jregtab/target/classes:$(cat cp.txt)" \
             ru.icc.regtab.RecordsetDumpMain tests/fixtures/tasks conformance/positive dump.jsonl
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build and install pyRegTab
+      - name: Build and install RegTab
         run: |
           pip install maturin
           maturin build --release --out dist
-          pip install --no-index --find-links dist pyregtab
+          pip install --no-index --find-links dist regtab
       - name: Compare recordsets cell-by-cell
         run: python tools/differential.py dump.jsonl
 

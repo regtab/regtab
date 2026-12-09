@@ -3,7 +3,7 @@
 
 import pytest
 
-from pyregtab import AtpToRtlSerializer, RtlCompiler
+from regtab import AtpToRtlSerializer, RtlCompiler
 from task_runner import task_ids, task_rtl
 
 TASKS = [t for t in task_ids() if t.isdigit() and int(t) <= 50]

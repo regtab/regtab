@@ -227,7 +227,7 @@ positions, resolved by where it appears:
 
 ```python
 import re
-from pyregtab import Bindings, RtlCompiler
+from regtab import Bindings, RtlCompiler
 
 p = RtlCompiler.compile(
     "{ [ [EXT('isTotal') ? VAL : (ROW & EXT('isNum'))*->REC] [VAL]+ ] }+",
@@ -431,7 +431,7 @@ provSpecs -> op
 
 `CONCAT` folds, `JOIN` multiplies: with a single provided record the two coincide, with two or more
 they diverge — `CONCAT` yields one wider record, `JOIN` yields one record per provided record.
-Up to pyRegTab 0.5.x (jRegTab 0.5.x) the folding operation was spelled `JOIN(K)`; a pattern
+Up to RegTab 0.5.x (jRegTab 0.5.x) the folding operation was spelled `JOIN(K)`; a pattern
 written for 0.5.x must replace `JOIN(K)` by `CONCAT(K)`.
 
 Both operate on *records*: a `CONCAT`/`JOIN` on an anchor that has no `REC` has no effect — the

@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * One-off dumper for differential testing against pyRegTab (pyregtab plan
+ * One-off dumper for differential testing against RegTab (regtab plan
  * §7.3): for every task/variant, compiles the conformance-corpus RTL,
  * matches, interprets, and writes the resulting recordset as JSONL.
  *

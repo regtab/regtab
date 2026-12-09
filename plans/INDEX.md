@@ -17,7 +17,7 @@
 - [JREGTAB_0_7_1_PARITY.md](JREGTAB_0_7_1_PARITY.md) — паритет с jRegTab 0.7.1:
   `CONCAT(K)` (свёртка) и `JOIN(K)` (произведение записей), именованный ключ, диагностика
   интерпретатора, индекс провайдеров (линейно по числу ячеек), сабровы нулевой ширины,
-  `{0}`/`{1}`; CLI-раннер `python -m pyregtab.runner`, побайтно совпадающий с Java-раннером
+  `{0}`/`{1}`; CLI-раннер `python -m regtab.runner`, побайтно совпадающий с Java-раннером
   regtab-eval-on-atbench на 244 решениях. **РЕАЛИЗОВАН** (2026-09-08).
 - [ANCH_MOVES_ATTRIBUTE.md](ANCH_MOVES_ATTRIBUTE.md) — `ANCH(n)`/`REC(n)` переставляет
   сам атрибут (имя вместе со значениями), а не только значения; синк двух семантических
@@ -25,8 +25,8 @@
 - [S_DELIM_RAW_SPLIT.md](S_DELIM_RAW_SPLIT.md) — сырое разбиение делимитированной
   спецификации: токены передаются в атом дословно, обрезка стала opt-in через `=TRIM`/`=NORM`;
   паритет с jRegTab 0.5.0. **РЕАЛИЗОВАН** (2026-08-26).
-- [EMBEDDED_RTL_DSL.md](EMBEDDED_RTL_DSL.md) — встроенный DSL `pyregtab.dsl`: fluent-фабрики
+- [EMBEDDED_RTL_DSL.md](EMBEDDED_RTL_DSL.md) — встроенный DSL `regtab.dsl`: fluent-фабрики
   паттернов вместо многословного ATP API, порт `ru.icc.regtab.dsl.Rtl`.
-- [PYREGTAB_MIGRATION_PLAN.md](PYREGTAB_MIGRATION_PLAN.md) — исходная миграция
-  jRegTab → pyRegTab (вариант A: нативное ядро на Rust + Python-обёртка).
+- [REGTAB_MIGRATION_PLAN.md](REGTAB_MIGRATION_PLAN.md) — исходная миграция
+  jRegTab → RegTab (вариант A: нативное ядро на Rust + Python-обёртка).
   **РЕАЛИЗОВАН** (сверка 2026-07-10).

@@ -1,6 +1,6 @@
 //! CSV parsing for the CLI runner: an exact port of `RtlRunner.parseCsv`
 //! (regtab-eval-on-atbench) and of the former pure-Python
-//! `pyregtab.runner.parse_csv`.
+//! `regtab.runner.parse_csv`.
 //!
 //! RFC 4180: a quoted field may contain commas, doubled quotes and line
 //! breaks; CRLF, CR and LF all end a row; empty lines are skipped, but a line

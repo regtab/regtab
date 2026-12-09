@@ -1,4 +1,4 @@
-"""pyRegTab: pattern-based extraction of recordsets from tables.
+"""RegTab: pattern-based extraction of recordsets from tables.
 
 A Python port of jRegTab with a native (Rust) core. The public API mirrors
 the Java API 1:1 (classes and semantics), with snake_case method names:
@@ -6,7 +6,7 @@ the Java API 1:1 (classes and semantics), with snake_case method names:
     TableSyntax -> RtlCompiler/TablePattern -> AtpMatcher -> TableInterpreter -> Recordset
 """
 
-from pyregtab._core import (
+from regtab._core import (
     # itm.syntax
     TableSyntax,
     Cell,
@@ -73,7 +73,7 @@ from pyregtab._core import (
     UNBOUNDED,
 )
 
-from pyregtab import dsl
+from regtab import dsl
 
 __version__ = "0.7.8"
 

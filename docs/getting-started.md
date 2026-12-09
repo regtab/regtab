@@ -7,14 +7,14 @@
 ## Installation
 
 ```
-pip install pyregtab
+pip install regtab
 ```
 
 Building from the sdist (exotic platforms) additionally requires a Rust toolchain.
 
 ## Core concepts
 
-pyRegTab extracts structured records from a table in three steps:
+RegTab extracts structured records from a table in three steps:
 
 1. **Describe the table structure** — write a pattern (either as Python objects or as an RTL string).
 2. **Match** the pattern against the table — `AtpMatcher.match(pattern, syntax)`.
@@ -47,7 +47,7 @@ ND | AIRLINE | AIRPORT | MON
 ### Step 1 — build the table
 
 ```python
-from pyregtab import TableSyntax
+from regtab import TableSyntax
 
 syntax = TableSyntax(3, 3)
 syntax.cell(0, 1).set_text("CA");  syntax.cell(0, 2).set_text("HU")
@@ -61,7 +61,7 @@ syntax.cell(2, 0).set_text("SVO"); syntax.cell(2, 1).set_text("31 Jan"); syntax.
 **Option A — RTL string** (recommended for readability):
 
 ```python
-from pyregtab import RtlCompiler
+from regtab import RtlCompiler
 
 pattern = RtlCompiler.compile("""
     [ [] [VAL : 'AIRLINE'->AVP]+ ]
@@ -81,7 +81,7 @@ pattern = RtlCompiler.compile("""
 **Option B — Python builder API** (full control):
 
 ```python
-from pyregtab import (
+from regtab import (
     ActionSpec, AtomicContentSpec, CellPattern, CompoundContentSpec,
     ItemFilterConditionSpec, ProviderSpec, Quantifier, RowPattern,
     SubtablePattern, TablePattern,
@@ -125,7 +125,7 @@ pattern = TablePattern.of(
 ### Step 3 — match and interpret
 
 ```python
-from pyregtab import AtpMatcher, SchemaConstructionStrategy, TableInterpreter
+from regtab import AtpMatcher, SchemaConstructionStrategy, TableInterpreter
 
 itm = AtpMatcher.match(pattern, syntax)
 if itm is None:
@@ -150,7 +150,7 @@ for record in rs.records:
 ## What's next
 
 - [RTL reference](rtl-reference.md) — complete syntax for the RTL DSL.
-- [Embedded RTL](embedded-rtl.md) — build the same patterns fluently in Python (`pyregtab.dsl`).
+- [Embedded RTL](embedded-rtl.md) — build the same patterns fluently in Python (`regtab.dsl`).
 - [ITM](model/itm.md) — syntactic and semantic layers, working state, table interpretation.
 - [ATP](model/atp.md) — pattern hierarchy, content specs, matching algorithm.
 - [API reference](api.md) — public classes and methods.

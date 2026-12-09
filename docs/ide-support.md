@@ -7,7 +7,7 @@ text by default. Two layers of tooling improve this:
    for VS Code: syntax highlighting for `.rtl` files and for RTL embedded in Python
    strings, plus a native language server with compile diagnostics, live match preview,
    and more. It is developed in its own repository so that every RegTab implementation
-   (jRegTab, pyRegTab, future ports) shares the same extension.
+   (jRegTab, RegTab, future ports) shares the same extension.
 2. **Runtime validation** — an invalid RTL string is reported at `RtlCompiler.compile(...)`
    call time, with the exact source position.
 
@@ -39,7 +39,7 @@ the window. A VSIX installed this way does not auto-update — install a newer V
 upgrade (settings and state are kept).
 
 Beyond highlighting, the extension bundles a native language server (`rtl-lsp`, built on
-the same Rust core as pyRegTab): compile diagnostics as you type — in `.rtl` files and
+the same Rust core as RegTab): compile diagnostics as you type — in `.rtl` files and
 inside RTL string literals in Python — live match preview against CSV fixtures,
 expected-result diffing, fragment navigation, completion, and code snippets.
 
@@ -72,12 +72,12 @@ VS Code-only — a TextMate bundle carries highlighting alone.
 ## Runtime validation
 
 Python has no `javac`-style compile-time annotation processor (the jRegTab counterpart is
-the `@RtlSource` annotation validated during compilation). In pyRegTab, RTL is validated
+the `@RtlSource` annotation validated during compilation). In RegTab, RTL is validated
 when the string is compiled: `RtlCompiler.compile(...)` raises `RtlCompileError` with the
 source position, expected tokens, and a fragment of the offending input.
 
 ```python
-from pyregtab import RtlCompiler, RtlCompileError
+from regtab import RtlCompiler, RtlCompileError
 
 try:
     RtlCompiler.compile("[ [VAL ]")   # missing ']'

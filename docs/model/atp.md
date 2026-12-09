@@ -544,5 +544,5 @@ TablePattern.of(
 );
 ```
 
-This pattern is implemented as `AtpIllustrativeExampleTest` in the pyRegTab test
+This pattern is implemented as `AtpIllustrativeExampleTest` in the RegTab test
 suite.

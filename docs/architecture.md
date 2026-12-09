@@ -16,7 +16,7 @@ The library is organised around the following components:
 ## Package map
 
 ```
-ru.icc.regtab (reference layout; pyRegTab mirrors it in src/*.rs)
+ru.icc.regtab (reference layout; RegTab mirrors it in src/*.rs)
 ├── itm/
 │   ├── InterpretableTable        — union of syntax + semantics layers
 │   ├── syntax/                        — syntactic layer
@@ -121,9 +121,9 @@ flowchart TB
 ```
 
 The grammar lives at `grammar/RTL.g4` and is the **normative
-specification of RTL**: alternative implementations (e.g. the pyRegTab hand-written
+specification of RTL**: alternative implementations (e.g. the RegTab hand-written
 parser) do not have to generate their parser from it, but must pass the shared
-[conformance corpus](https://github.com/regtab/pyregtab/blob/main/conformance/README.md) (`conformance/`), which pairs
+[conformance corpus](https://github.com/regtab/regtab/blob/main/conformance/README.md) (`conformance/`), which pairs
 every benchmark RTL string with its canonical serialized form and lists inputs that
 must be rejected.
 
@@ -168,10 +168,10 @@ The round-trip property — serialize then compile gives back the original patte
 
 ---
 
-## Native core (pyRegTab)
+## Native core (RegTab)
 
-In pyRegTab the entire pipeline after the Python call boundary is implemented
-in Rust and exposed as the extension module `pyregtab._core` (PyO3 + maturin,
+In RegTab the entire pipeline after the Python call boundary is implemented
+in Rust and exposed as the extension module `regtab._core` (PyO3 + maturin,
 one `abi3` wheel per platform):
 
 - the ITM syntactic layer is stored as an arena (flat vectors indexed by

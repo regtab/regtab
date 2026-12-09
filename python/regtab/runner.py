@@ -1,8 +1,8 @@
-"""CLI runner of RTL solutions — the pyRegTab counterpart of the
+"""CLI runner of RTL solutions — the RegTab counterpart of the
 ``regtab-runner`` (``RtlRunner.java``) used by regtab-eval-on-atbench, with the
 same I/O contract so that one replaces the other in a harness:
 
-    python -m pyregtab.runner <pattern.rtl>
+    python -m regtab.runner <pattern.rtl>
 
 reads ``./input.csv`` (RFC 4180: quoted fields may contain commas, doubled
 quotes and line breaks; empty lines are skipped; ragged rows are padded with
@@ -27,7 +27,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from pyregtab import (
+from regtab import (
     AtpMatcher,
     Recordset,
     RtlCompiler,
@@ -35,7 +35,7 @@ from pyregtab import (
     TableInterpreter,
     TableSyntax,
 )
-from pyregtab._core import parse_csv as _parse_csv
+from regtab._core import parse_csv as _parse_csv
 
 
 def parse_csv(text: str) -> list[list[str]]:
@@ -43,7 +43,7 @@ def parse_csv(text: str) -> list[list[str]]:
     contain commas, doubled quotes and line breaks; CRLF, CR and LF all end a
     row; empty lines are skipped (a line holding only ``""`` is a row with one
     empty field). Rows are returned as parsed (ragged). Implemented in the
-    native core (``pyregtab._core.parse_csv``)."""
+    native core (``regtab._core.parse_csv``)."""
     return _parse_csv(text)
 
 
@@ -64,7 +64,7 @@ def write_csv(path: Path, rs: Recordset, *, header: bool = True) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        prog="python -m pyregtab.runner",
+        prog="python -m regtab.runner",
         description="Apply an RTL pattern to input.csv and write output.csv (regtab-runner contract).",
     )
     ap.add_argument("pattern", help="path to the .rtl solution")

@@ -4,7 +4,7 @@
 **Дата:** 2026-09-08
 **Исходные данные:** эксперимент `D:\YandexDisk\code2\comp-on-large-tables` (README, `results/`):
 10 самых больших входов ATBench (98 тыс. – 1,19 млн ячеек), одни и те же RTL-решения
-для jRegTab 0.7.1 и pyRegTab 0.7.1, pandas для сравнения; медианы 5 запусков, пик RSS.
+для jRegTab 0.7.1 и RegTab 0.7.1, pandas для сравнения; медианы 5 запусков, пик RSS.
 **Характер:** только производительность и память. Семантика RTL, паритет с jRegTab 0.7.1,
 публичный API (только дополняется) и контракт CLI-раннера не меняются. Версия 0.7.2.
 
@@ -12,7 +12,7 @@
 
 ## 1. Контекст и узкие места (из эксперимента)
 
-pyRegTab быстрее jRegTab по wall на 9 кейсах из 10 (0,5–0,8×), но проигрывает на самом
+RegTab быстрее jRegTab по wall на 9 кейсах из 10 (0,5–0,8×), но проигрывает на самом
 большом (`stack_test11`, 1,19 млн ячеек, 1,19 млн записей: 6,13 с против 5,12 с) и
 отстаёт всё сильнее при масштабировании (1,2× → 1,7× при k = 4). По фазам:
 
@@ -36,7 +36,7 @@ pyRegTab быстрее jRegTab по wall на 9 кейсах из 10 (0,5–0,8
   `CsvTableLoader.java` из тестов jregtab, classpath = shaded `regtab-runner.jar` + jackson
   2.18.2 + commons-csv 1.11.0 + commons-io 2.18.0 + commons-codec 1.17.1).
 - `python tools/atbench_bytecmp.py` (новый) — побайтная сверка `output.csv` и кодов возврата
-  раннера pyRegTab с Java-раннером на всех 244 решениях regtab-eval-on-atbench; выходы Java
+  раннера RegTab с Java-раннером на всех 244 решениях regtab-eval-on-atbench; выходы Java
   кэшируются в `<atbench>/.bytecmp-java`. До изменений: 244/244 равны.
 - Замер: `bench.py` из comp-on-large-tables (от сети, свободная память); базовые результаты
   0.7.1 сохранены в `results-baseline-0.7.1/`.
@@ -54,7 +54,7 @@ pyRegTab быстрее jRegTab по wall на 9 кейсах из 10 (0,5–0,8
   дополнением рваных строк пустыми ячейками.
 - Python: `TableSyntax.from_rows(rows, *, num_cols=None)`, `TableSyntax.from_csv(path)`
   (файл, UTF-8, universal newlines), `TableSyntax.from_csv_text(text)` (текст как есть),
-  `pyregtab._core.parse_csv(text)`. `pyregtab.runner.parse_csv`/`load_table` сохранены как
+  `regtab._core.parse_csv(text)`. `regtab.runner.parse_csv`/`load_table` сохранены как
   публичные функции; `load_table` → `TableSyntax.from_csv`, `parse_csv` → нативная.
 - Тесты: `tests/test_runner.py` (нативный парсер против прежнего Python-парсера на 22
   граничных входах, `from_rows`/`from_csv`, контракт раннера, коды возврата).
@@ -132,7 +132,7 @@ recordset 1,56 с; итого 3,21 с в Rust против 3,83 с в фазе `
 ## 4. Результат
 
 Замер тем же инструментом, что и базовые числа (`bench.py`, 5 запусков после 1 прогревочного,
-от сети; jRegTab прогнан заново в той же сессии). Выходы pyRegTab и jRegTab побайтно совпали
+от сети; jRegTab прогнан заново в той же сессии). Выходы RegTab и jRegTab побайтно совпали
 (SHA-256) на всех 10 кейсах и 7 точках масштабирования; сверка с эталонами — как прежде
 (`explode_test17` только «по метке», как и у Java).
 

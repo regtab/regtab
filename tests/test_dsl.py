@@ -1,13 +1,13 @@
 """Embedded RTL DSL parity — port of jRegTab's DslSpikeTest.
 
-Each test shows an RTL source next to its `pyregtab.dsl` mirror and asserts the
+Each test shows an RTL source next to its `regtab.dsl` mirror and asserts the
 DSL builds byte-identical ATP: both the serialized form and the structural
 `TablePattern` must equal what `RtlCompiler.compile` produces.
 """
 
 # flake8: noqa
-from pyregtab import AtpToRtlSerializer, RtlCompiler, TablePattern
-from pyregtab.dsl import *
+from regtab import AtpToRtlSerializer, RtlCompiler, TablePattern
+from regtab.dsl import *
 
 
 def assert_mirrors(rtl: str, dsl: TablePattern) -> None:

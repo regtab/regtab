@@ -1,4 +1,4 @@
-"""The CLI runner (``pyregtab.runner``) and the bulk table constructors it
+"""The CLI runner (``regtab.runner``) and the bulk table constructors it
 relies on: ``parse_csv`` (native) against the former pure-Python parser,
 ``TableSyntax.from_rows`` / ``from_csv`` / ``from_csv_text``, and the
 ``input.csv → output.csv`` contract."""
@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from pyregtab import TableSyntax
-from pyregtab.runner import load_table, main, parse_csv, write_csv
+from regtab import TableSyntax
+from regtab.runner import load_table, main, parse_csv, write_csv
 
 
 def reference_parse_csv(text: str) -> list[list[str]]:
@@ -194,14 +194,14 @@ def test_runner_as_module(tmp_path: Path, header_args: list[str], prefix: bytes)
     (tmp_path / "input.csv").write_text("a,b\n1,2\n", encoding="utf-8")
     rtl = tmp_path / "p.rtl"
     rtl.write_text(RTL, encoding="utf-8")
-    proc = subprocess.run([sys.executable, "-m", "pyregtab.runner", str(rtl), *header_args], cwd=tmp_path,
+    proc = subprocess.run([sys.executable, "-m", "regtab.runner", str(rtl), *header_args], cwd=tmp_path,
                           capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr
     assert (tmp_path / "output.csv").read_bytes() == prefix + b'"1","2"\n'
 
 
 def test_write_csv_format(tmp_path: Path) -> None:
-    from pyregtab import Recordset, Schema
+    from regtab import Recordset, Schema
 
     rs = Recordset(Schema(["a", "b"]), [{"a": "x", "b": None}, {"a": 'q"', "b": "y\nz"}])
     p = tmp_path / "o.csv"
@@ -212,7 +212,7 @@ def test_write_csv_format(tmp_path: Path) -> None:
 @pytest.mark.parametrize("header", [True, False])
 def test_to_csv_file_equals_string(tmp_path: Path, header: bool) -> None:
     """The streamed file output is byte for byte the string output."""
-    from pyregtab import Recordset, Schema
+    from regtab import Recordset, Schema
 
     rs = Recordset(Schema(["a", "b,c"]), [
         {"a": 'say "hi"', "b,c": "x\ny"},

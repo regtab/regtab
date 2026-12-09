@@ -168,7 +168,7 @@ Doc-комментарий функции переписывается по об
 ## 8. Версия
 
 0.5.0 → 0.5.1 в `Cargo.toml`, `Cargo.lock`, `pyproject.toml`,
-`python/pyregtab/__init__.py`, `README.md` («pyRegTab 0.5.1 ≙ jRegTab 0.5.1»),
+`python/regtab/__init__.py`, `README.md` («RegTab 0.5.1 ≙ jRegTab 0.5.1»),
 `docs/index.md`. Публикация на PyPI в этот PR не входит.
 
 ## 9. Результат

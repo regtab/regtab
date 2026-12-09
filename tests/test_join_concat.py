@@ -5,7 +5,7 @@ compiler checks and the SyntaxMatcher zero-width cases)."""
 
 import pytest
 
-from pyregtab import (
+from regtab import (
     ActionSpec,
     AtpMatcher,
     OperationType,
@@ -18,8 +18,8 @@ from pyregtab import (
     TableSyntax,
     AtpToRtlSerializer,
 )
-from pyregtab.dsl import BW, C, COL, RT, STR, VAL, cell, concat, join, rec, row, subtable, table
-from pyregtab import FilterTerm, ProviderSpec, ItemFilterConditionSpec as F
+from regtab.dsl import BW, C, COL, RT, STR, VAL, cell, concat, join, rec, row, subtable, table
+from regtab import FilterTerm, ProviderSpec, ItemFilterConditionSpec as F
 
 
 def make_table(rows):
@@ -278,8 +278,8 @@ def test_dsl_concat_and_join_mirror_the_compiler():
 
     compiled = RtlCompiler.compile("[ [VAL: COL->AVP, RT->REC, C2*->JOIN('k')] [VAL: COL->AVP] ]+")
     built = table(subtable(row(
-        cell(VAL, __import__("pyregtab.dsl", fromlist=["avp"]).avp(COL), rec(RT), join("k", C(2).unbounded())),
-        cell(VAL, __import__("pyregtab.dsl", fromlist=["avp"]).avp(COL)),
+        cell(VAL, __import__("regtab.dsl", fromlist=["avp"]).avp(COL), rec(RT), join("k", C(2).unbounded())),
+        cell(VAL, __import__("regtab.dsl", fromlist=["avp"]).avp(COL)),
     ).one_or_more()))
     assert canon(built) == canon(compiled)
 

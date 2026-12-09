@@ -1,10 +1,10 @@
-"""Byte-for-byte comparison of the pyRegTab CLI runner with the Java runner of
+"""Byte-for-byte comparison of the RegTab CLI runner with the Java runner of
 regtab-eval-on-atbench on every solution of the evaluation (244 RTL files):
 both runners are executed with the harness contract (``./input.csv`` →
 ``./output.csv`` in a temporary directory, ``harness.run.runner_cmd(engine)``)
 and their exit codes and ``output.csv`` bytes must be equal.
 
-The Java outputs do not change between pyRegTab builds, so they are cached in
+The Java outputs do not change between RegTab builds, so they are cached in
 ``--cache`` (default: ``<atbench repo>/.bytecmp-java``); delete the directory
 to re-run Java.
 
@@ -54,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     cache.mkdir(parents=True, exist_ok=True)
     ids = args.case or [c for c in all_case_ids() if Case(c).solution.is_file()]
     java_cmd = runner_cmd("java")
-    py_cmd = [*runner_cmd("pyregtab"), "--threads", str(args.threads)]
+    py_cmd = [*runner_cmd("regtab"), "--threads", str(args.threads)]
 
     mismatches: list[str] = []
     started = time.perf_counter()

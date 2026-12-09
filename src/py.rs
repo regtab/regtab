@@ -19,7 +19,7 @@ use std::collections::BTreeSet;
 use std::io::Write;
 use std::sync::Arc;
 
-create_exception!(pyregtab, RtlCompileError, PyException);
+create_exception!(regtab, RtlCompileError, PyException);
 
 fn core_err(e: CoreErr) -> PyErr {
     match e {
@@ -857,7 +857,7 @@ impl PyRecordset {
         Self::get(slf, index)
     }
 
-    /// Optional pandas integration (`pip install pyregtab[pandas]`).
+    /// Optional pandas integration (`pip install regtab[pandas]`).
     fn to_pandas(&self, py: Python<'_>) -> PyResult<PyObject> {
         let pandas = py.import("pandas")?;
         let data = PyList::empty(py);
@@ -3282,7 +3282,7 @@ impl PyAtpToRtlSerializer {
     }
 }
 
-/// Module-level alias: `pyregtab.compile(rtl, bindings=None)`.
+/// Module-level alias: `regtab.compile(rtl, bindings=None)`.
 /// RFC 4180 parser of the CLI runner (`RtlRunner.parseCsv`): ragged rows of
 /// fields; quoted fields may hold commas, doubled quotes and line breaks;
 /// CRLF/CR/LF end a row; empty lines are skipped.

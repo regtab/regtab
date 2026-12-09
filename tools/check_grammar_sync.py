@@ -1,7 +1,7 @@
 """Verify that the pinned normative grammar copy is in sync (plan §5.2).
 
 `grammar/RTL.g4` is a verbatim copy of the normative RTL grammar from jRegTab.
-It is a reference document only — pyRegTab's parser is hand-written in Rust — so
+It is a reference document only — RegTab's parser is hand-written in Rust — so
 nothing generates from it and it could silently drift. This check keeps it honest:
 
 1. Offline (always): the SHA-256 of `grammar/RTL.g4` must equal the `sha256:`

@@ -218,7 +218,7 @@ impl PartialEq for PyFunc {
 #[derive(Clone, Debug, PartialEq)]
 pub enum PyFunc {}
 
-/// Handle to the Python-side `pyregtab._core.TableSyntax`, passed to
+/// Handle to the Python-side `regtab._core.TableSyntax`, passed to
 /// External/Custom callbacks. Uninhabited without the `python` feature.
 #[cfg(feature = "python")]
 pub type PyTableHandle = pyo3::Py<pyo3::PyAny>;
@@ -226,7 +226,7 @@ pub type PyTableHandle = pyo3::Py<pyo3::PyAny>;
 pub type PyTableHandle = std::convert::Infallible;
 
 /// Evaluation environment threaded through predicate evaluation.
-/// `py_table` (a `pyregtab._core.TableSyntax` handle) is required only when
+/// `py_table` (a `regtab._core.TableSyntax` handle) is required only when
 /// External/Custom Python callbacks participate.
 pub struct EvalEnv<'a> {
     pub syntax: &'a SyntaxCore,

@@ -8,7 +8,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from pyregtab import (
+from regtab import (
     AtpMatcher,
     Recordset,
     RtlCompiler,

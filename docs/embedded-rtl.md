@@ -1,6 +1,6 @@
 # Embedded RTL
 
-**Embedded RTL** is a Python DSL (module `pyregtab.dsl`) that mirrors RTL syntax while
+**Embedded RTL** is a Python DSL (module `regtab.dsl`) that mirrors RTL syntax while
 remaining ordinary Python code. It combines the brevity of RTL with full Python integration:
 callables as constraints, IDE completion, and pattern composition with plain variables and
 functions.
@@ -11,7 +11,7 @@ subset of the benchmark corpus (`tests/test_dsl.py`): for every lambda-free patt
 builds a structurally identical ATP and serializes to the same canonical RTL.
 
 ```python
-from pyregtab.dsl import *
+from regtab.dsl import *
 ```
 
 ## Quick example
@@ -33,10 +33,10 @@ p = table(
     ).one_or_more())
 ```
 
-The result is a plain `pyregtab.TablePattern` — match and interpret it exactly like any other:
+The result is a plain `regtab.TablePattern` — match and interpret it exactly like any other:
 
 ```python
-from pyregtab import AtpMatcher, TableInterpreter
+from regtab import AtpMatcher, TableInterpreter
 
 itm = AtpMatcher.match(p, syntax)
 rs = TableInterpreter().interpret(itm)
@@ -171,7 +171,7 @@ has no RTL analog) and two patterns with distinct callables never compare equal.
 alternative is a named `EXT('name')` binding in the string compiler, which round-trips:
 
 ```python
-from pyregtab import RtlCompiler, Bindings
+from regtab import RtlCompiler, Bindings
 
 p = RtlCompiler.compile(
     "{ [ [EXT('is_total') ? VAL : ST*->REC] []+ ] }+",

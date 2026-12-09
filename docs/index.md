@@ -1,6 +1,6 @@
-# pyRegTab
+# RegTab
 
-**pyRegTab** is an open-source Python library (with a native Rust core) for pattern-driven data extraction from editable document tables.
+**RegTab** is an open-source Python library (with a native Rust core) for pattern-driven data extraction from editable document tables.
 
 Tables in spreadsheets, text documents, and web pages are designed for human readability, not machine processing. Cell meaning may depend on position, cells can be compound, headers can be hierarchical, and context may appear outside the table body. **RegTab** addresses this by letting you describe the table's regular structure as a *pattern*; a successful match yields a structured recordset automatically.
 
@@ -37,7 +37,7 @@ The program below builds this table, compiles an RTL pattern, matches it, and in
 into a flat recordset over the schema `⟨ND, AIRLINE, AIRPORT, MON⟩`:
 
 ```python
-from pyregtab import TableSyntax, RtlCompiler, AtpMatcher, TableInterpreter
+from regtab import TableSyntax, RtlCompiler, AtpMatcher, TableInterpreter
 
 # Build the table shown above
 syntax = TableSyntax(3, 3)
@@ -74,7 +74,7 @@ ND | AIRLINE | AIRPORT | MON
 ## Installation
 
 ```
-pip install pyregtab
+pip install regtab
 ```
 
 Requires **Python 3.10+**; binary wheels for Windows, Linux, and macOS.
@@ -109,4 +109,4 @@ Requires **Python 3.10+**; binary wheels for Windows, Linux, and macOS.
 ---
 
 !!! note "Status"
-    Current release: **0.7.8** (hierarchical ATP backtracking with conservative fast-path fallback; jRegTab 0.7.1 API) · License: **MIT** · [PyPI](https://pypi.org/project/pyregtab/) · [GitHub](https://github.com/regtab/pyregtab)
+    Current release: **0.7.8** (hierarchical ATP backtracking with conservative fast-path fallback; jRegTab 0.7.1 API) · License: **MIT** · [PyPI](https://pypi.org/project/regtab/) · [GitHub](https://github.com/regtab/regtab)

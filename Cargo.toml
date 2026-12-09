@@ -1,12 +1,12 @@
 [package]
-name = "pyregtab"
+name = "regtab"
 version = "0.7.8"
 edition = "2021"
-description = "Native core of pyRegTab: RTL compiler, ATP matcher and table interpreter"
+description = "Native core of RegTab: RTL compiler, ATP matcher and table interpreter"
 license = "MIT"
 
 [lib]
-name = "pyregtab"
+name = "regtab"
 crate-type = ["cdylib", "rlib"]
 
 [features]

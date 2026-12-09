@@ -1,14 +1,14 @@
-# pyRegTab
+# RegTab
 
-[![CI](https://github.com/regtab/pyregtab/actions/workflows/ci.yml/badge.svg)](https://github.com/regtab/pyregtab/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/pyregtab.svg)](https://pypi.org/project/pyregtab/)
+[![CI](https://github.com/regtab/regtab/actions/workflows/ci.yml/badge.svg)](https://github.com/regtab/regtab/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/regtab.svg)](https://pypi.org/project/regtab/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 
 RegTab: pattern-driven data extraction from document tables with regular
 structure — the Python port of jRegTab with a native Rust core.
 
-pyRegTab compiles **RTL** (Regular Table Language) patterns into abstract
+RegTab compiles **RTL** (Regular Table Language) patterns into abstract
 table patterns (ATP), matches them against a table's syntactic layer (ITM),
 and interprets the match into a relational **recordset**:
 
@@ -16,19 +16,19 @@ and interprets the match into a relational **recordset**:
 TableSyntax → RtlCompiler/TablePattern → AtpMatcher → TableInterpreter → Recordset
 ```
 
-**pyRegTab 0.7.8** follows the jRegTab 0.7.1 API and shared test corpus,
+**RegTab 0.7.8** follows the jRegTab 0.7.1 API and shared test corpus,
 adding complete hierarchical ATP backtracking and retry after soft semantic
 failures. A conservative fast path and snapshot-based rollback keep ordinary
 matching close to 0.7.4 performance, with reduced allocation for row coordinates
 and structure application. This release fixes fast-path delegation to complete
 hierarchical search when greedy nested partitioning leaves a repeated subtable
 or subrow below its minimum repetition count. It includes the
-embedded RTL DSL `pyregtab.dsl` — a port of jRegTab's `ru.icc.regtab.dsl`
+embedded RTL DSL `regtab.dsl` — a port of jRegTab's `ru.icc.regtab.dsl`
 (added upstream in jRegTab 0.3.0). Python-side extras on top of the Java API:
 `AtpMatcher.match_many` (parallel batch matching), `TableInterpreter.with_num_threads`
 (opt-in parallel interpretation), `Recordset.to_pandas()`, `Recordset.to_csv()`, `RtlCompileError.line`/`.col` attributes,
 `CellDerivedItem.span` (the item's byte range within the raw cell text), and
-the CLI runner `python -m pyregtab.runner` (see below).
+the CLI runner `python -m regtab.runner` (see below).
 
 Since 0.5.1 the language and the interpreter follow jRegTab 0.6.0–0.7.1:
 `JOIN(K)` is the **record product** (a cross product for `K = ∅`, an equi-join
@@ -45,7 +45,7 @@ table interprets in seconds).
 ## Installation
 
 ```
-pip install pyregtab
+pip install regtab
 ```
 
 Binary wheels are published for Windows, Linux and macOS (x86-64 / arm64),
@@ -55,7 +55,7 @@ requires a Rust toolchain.
 ## Example
 
 ```python
-from pyregtab import TableSyntax, RtlCompiler, AtpMatcher, TableInterpreter
+from regtab import TableSyntax, RtlCompiler, AtpMatcher, TableInterpreter
 
 syntax = TableSyntax(3, 3)
 syntax.cell(0, 1).set_text("CA");  syntax.cell(0, 2).set_text("HU")
@@ -72,7 +72,7 @@ itm = AtpMatcher.match(pattern, syntax)     # InterpretableTable | None
 rs = TableInterpreter().interpret(itm)      # Recordset
 rs.schema.attributes                        # ['ND', 'AIRLINE', 'AIRPORT', 'MON']
 rs[0]["ND"]                                 # '0'
-df = rs.to_pandas()                         # extras: pip install pyregtab[pandas]
+df = rs.to_pandas()                         # extras: pip install regtab[pandas]
 ```
 
 Patterns can also be built without RTL, via the fluent spec API
@@ -81,12 +81,12 @@ snake_case method names), and serialized back to RTL with
 `AtpToRtlSerializer.serialize(pattern)`.
 
 For a terser, RTL-like way to build patterns in code, use the **embedded RTL**
-DSL (`pyregtab.dsl`) — see [Embedded RTL](#embedded-rtl) below.
+DSL (`regtab.dsl`) — see [Embedded RTL](#embedded-rtl) below.
 
 Named Python predicates are attached to RTL via `EXT('name')`:
 
 ```python
-from pyregtab import Bindings
+from regtab import Bindings
 
 p = RtlCompiler.compile(
     "{ [ [EXT('isTotal') ? VAL : ST*->REC] []+ ] }+",
@@ -96,7 +96,7 @@ p = RtlCompiler.compile(
 
 ## Embedded RTL
 
-The `pyregtab.dsl` module is a fluent DSL that reads almost like RTL but is
+The `regtab.dsl` module is a fluent DSL that reads almost like RTL but is
 ordinary Python — with IDE completion, structural typing, pattern composition
 via plain variables, and Python callables as escape-hatch constraints. It builds
 the **same `TablePattern`** objects as the compiler (verified byte-for-byte
@@ -104,7 +104,7 @@ against `RtlCompiler.compile` for a representative set of tasks in
 `tests/test_dsl.py`).
 
 ```python
-from pyregtab.dsl import *
+from regtab.dsl import *
 
 # RTL: { [ [VAL : ST*->REC] [VAL]{2} []+ ]
 #        [ []               [VAL]{4} []+ ] }+
@@ -124,7 +124,7 @@ vocabulary constants (`VAL`, `ST`, `COL`, `C(n)`, …) match RTL. See the
 
 | Java | Python |
 |---|---|
-| `RtlCompiler.compile(String)` | `RtlCompiler.compile(str)` / `pyregtab.compile(...)` |
+| `RtlCompiler.compile(String)` | `RtlCompiler.compile(str)` / `regtab.compile(...)` |
 | `AtpMatcher.match(p, s)` → `Optional<InterpretableTable>` | `AtpMatcher.match(p, s)` → `InterpretableTable \| None` |
 | `Quantifier.oneOrMore()` | `Quantifier.one_or_more()` |
 | `new TableInterpreter().withStrategy(s).interpret(itm)` | `TableInterpreter().with_strategy(s).interpret(itm)` |
@@ -135,7 +135,7 @@ vocabulary constants (`VAL`, `ST`, `COL`, `C(n)`, …) match RTL. See the
 ## Architecture
 
 Everything after the Python call boundary runs in a native core written in
-Rust (`pyregtab._core`, built with [PyO3](https://pyo3.rs) and
+Rust (`regtab._core`, built with [PyO3](https://pyo3.rs) and
 [maturin](https://maturin.rs)); the Python layer is a thin re-export.
 
 - `grammar/RTL.g4` — the **normative specification** of the RTL language
@@ -170,7 +170,7 @@ Rust (`pyregtab._core`, built with [PyO3](https://pyo3.rs) and
   builders are mechanically translated from the Java tests by
   `tools/translate_atp.py`);
 - embedded RTL DSL parity — 26 representative tasks/constructs built with
-  `pyregtab.dsl` produce byte-identical ATP to `RtlCompiler.compile`
+  `regtab.dsl` produce byte-identical ATP to `RtlCompiler.compile`
   (`tests/test_dsl.py`);
 - the RTL conformance corpus (positive canonical forms, fixed points,
   negative rejections);
@@ -190,7 +190,7 @@ provider against the reference definition Υ^{J,k}_{τ,κ} (full scan + sort).
 Differential testing against the Java reference (`tools/differential.py` +
 `tools/RecordsetDumpMain.java`) compares recordsets cell-by-cell on all 750
 task variants; the 244 ATBench solutions of regtab-eval-on-atbench are
-byte-identical between the jRegTab 0.7.1 runner and `python -m pyregtab.runner`
+byte-identical between the jRegTab 0.7.1 runner and `python -m regtab.runner`
 (`tools/atbench_bytecmp.py` runs both runners on every solution and compares
 exit codes and `output.csv` bytes; the Java outputs are cached).
 
@@ -209,7 +209,7 @@ RTL is also validated at compile time: `RtlCompiler.compile(...)` raises
 
 ## Command-line runner
 
-`python -m pyregtab.runner <solution.rtl>` (or `python -m pyregtab <solution.rtl>`)
+`python -m regtab.runner <solution.rtl>` (or `python -m regtab <solution.rtl>`)
 reads `./input.csv`, applies the pattern (`RtlCompiler.compile` →
 `AtpMatcher.match` → `TableInterpreter` with `RECORD_FIRST` →
 `pattern.transform`) and writes `./output.csv` — the schema as the header row,
@@ -227,12 +227,12 @@ The header row is included by default; `--no-header` omits it, and `--header`
 explicitly enables it:
 
 ```bash
-python -m pyregtab.runner solution.rtl --no-header
+python -m regtab.runner solution.rtl --no-header
 ```
 
 The runner loads the table in one native call (`TableSyntax.from_csv(path)`;
 `TableSyntax.from_rows(rows)` and `TableSyntax.from_csv_text(text)` do the same
-for rows or text already in memory, `pyregtab.runner.parse_csv` exposes the
+for rows or text already in memory, `regtab.runner.parse_csv` exposes the
 RFC 4180 parser) and writes the recordset record by record
 (`Recordset.to_csv(path)` streams through a buffered file instead of building
 one string).
@@ -247,7 +247,7 @@ inputs, 98 thousand to 1.19 million cells, the same RTL solutions for both
 engines, one process per run with the `input.csv → output.csv` contract,
 medians of 5 runs, peak RSS of the process, Core Ultra 7 155H). On the largest
 input (`stack_test11`: 1.19 million cells and 1.19 million output records)
-pyRegTab 0.7.2 takes 0.76 s wall and 335 MB peak against 6.1 s and 1.66 GB in
+RegTab 0.7.2 takes 0.76 s wall and 335 MB peak against 6.1 s and 1.66 GB in
 0.7.1, 5.0 s and 2.2 GB for the jRegTab 0.7.1 runner and 1.24 s and 125 MB for
 the pandas solution (`melt`); on the other nine inputs it is 3–5× faster than
 0.7.1, 5–8× faster than jRegTab and 2.5–10× faster than pandas by wall time,

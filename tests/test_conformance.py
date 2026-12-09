@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from pyregtab import AtpToRtlSerializer, RtlCompileError, RtlCompiler
+from regtab import AtpToRtlSerializer, RtlCompileError, RtlCompiler
 
 CONFORMANCE = Path(__file__).parent.parent / "conformance"
 

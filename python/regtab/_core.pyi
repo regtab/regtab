@@ -1,4 +1,4 @@
-"""Type stubs for the native core `pyregtab._core`."""
+"""Type stubs for the native core `regtab._core`."""
 
 import os
 from enum import Enum

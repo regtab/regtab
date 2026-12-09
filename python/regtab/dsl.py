@@ -1,9 +1,9 @@
 """Embedded RTL — a Python DSL mirroring RTL syntax, building the same ATP objects
-as :func:`pyregtab.RtlCompiler.compile`.
+as :func:`regtab.RtlCompiler.compile`.
 
 Import the vocabulary and read it as RTL::
 
-    from pyregtab.dsl import *
+    from regtab.dsl import *
 
     # RTL:  { [ [VAL : ST*->REC] [VAL]{2} []+ ]
     #         [ []               [VAL]{4} []+ ] }+
@@ -13,15 +13,15 @@ Import the vocabulary and read it as RTL::
             row(skip(), cell(VAL).exactly(4), skip().one_or_more()),
         ).one_or_more())
 
-The pattern ``p`` is an ordinary :class:`pyregtab.TablePattern`: match it with
-:func:`pyregtab.AtpMatcher.match`, serialize it with
-:func:`pyregtab.AtpToRtlSerializer.serialize`. For lambda-free patterns it is
+The pattern ``p`` is an ordinary :class:`regtab.TablePattern`: match it with
+:func:`regtab.AtpMatcher.match`, serialize it with
+:func:`regtab.AtpToRtlSerializer.serialize`. For lambda-free patterns it is
 byte-identical to the one the RTL compiler produces from the equivalent string.
 
 Escape hatches into Python (no RTL analog): ``cell(where("desc", lambda c: ...), VAL)``
 for cell match conditions and ``ST.where("desc", lambda a, c: ...)`` for provider
 constraints. Patterns containing ``where(...)`` cannot be serialized back to RTL
-(the serializable alternative is ``EXT('name')`` + :class:`pyregtab.Bindings` in the
+(the serializable alternative is ``EXT('name')`` + :class:`regtab.Bindings` in the
 string compiler).
 
 The DSL adds no expressive power beyond ATP — everything it builds is a plain
@@ -32,7 +32,7 @@ from __future__ import annotations
 
 from typing import Callable, Optional, Union
 
-from pyregtab._core import (
+from regtab._core import (
     ActionSpec,
     AtomicContentSpec,
     CellMatchCondition,

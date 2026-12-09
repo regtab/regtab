@@ -1,26 +1,26 @@
-# План миграции jRegTab → pyRegTab
+# План миграции jRegTab → RegTab
 
 **Статус:** РЕАЛИЗОВАН (вариант A — Rust; сверка выполнена 2026-07-10, итог и
 осознанно отложенные пункты — в §11)
 **Дата:** 2026-07-06 (v2 — того же дня; v1 с обязательным ANTLR4 заменена целиком)
 **Исходный проект:** `d:\YandexDisk\code2\jregtab` (Java 21, v0.1.2-SNAPSHOT)
-**Целевой проект:** pyRegTab — Python-пакет с нативным ядром, публикуемый на PyPI
+**Целевой проект:** RegTab — Python-пакет с нативным ядром, публикуемый на PyPI
 
 ---
 
 ## 1. Цель и требования
 
-Перенести библиотеку jRegTab в экосистему Python в виде пакета **pyRegTab**:
+Перенести библиотеку jRegTab в экосистему Python в виде пакета **RegTab**:
 
 1. **Нативное ядро** (Rust — рекомендация, C++ — альтернатива; сравнение в §3) для
    эффективного сопоставления паттернов и интерпретации таблиц.
 2. **`RTL.g4` — нормативная спецификация языка RTL.** Генерация парсера из грамматики
    не требуется; парсер ядра — рукописный. Соответствие грамматике проверяется
    **общим conformance-корпусом** (§5.3), прогоняемым в CI обоих проектов
-   (jregtab и pyregtab).
+   (jregtab и regtab).
 3. **Python API, повторяющее текущее API jRegTab** — те же классы, фабрики и пайплайн
    `TableSyntax → RtlCompiler/TablePattern → AtpMatcher → TableInterpreter → Recordset`.
-4. Установка одной командой `pip install pyregtab` (бинарные wheels для Windows,
+4. Установка одной командой `pip install regtab` (бинарные wheels для Windows,
    Linux, macOS; без требования JDK/компилятора у пользователя).
 5. Прохождение всего эталонного набора: **150 задач (Foofah, RegTab, Baikal),
    1 500 тестовых вариантов** — фикстуры переиспользуются напрямую.
@@ -38,7 +38,7 @@
 ### 2.1 Объём и состав
 
 - **~5 400 строк** Java в **83 файлах** — компактная, полностью переносимая вручную база.
-- Единственная runtime-зависимость — `antlr4-runtime 4.13.2` (в pyRegTab не переносится).
+- Единственная runtime-зависимость — `antlr4-runtime 4.13.2` (в RegTab не переносится).
 - Грамматика `RTL.g4` — **207 строк**; простой LL-язык без неоднозначностей.
 - Самые крупные файлы (алгоритмическое ядро): `ATPBuilder` (392), `SyntaxMatcher` (309),
   `ProviderTemplateResolver` (281), `FilterTerm` (271), `AtpToRtlSerializer` (267),
@@ -149,15 +149,15 @@
 ### 4.1 Слои
 
 ```
-pyregtab (репозиторий)
-├── python/pyregtab/           — чистый Python: публичное API-зеркало jRegTab
+regtab (репозиторий)
+├── python/regtab/           — чистый Python: публичное API-зеркало jRegTab
 │   ├── __init__.py            — реэкспорт: RtlCompiler, AtpMatcher, TableInterpreter, …
 │   ├── syntax.py              — TableSyntax, Cell, … (тонкие обёртки над _core)
 │   ├── spec.py                — TablePattern, …, Quantifier (обёртки/фабрики)
 │   ├── interpret.py           — TableInterpreter, стратегии, трансформации
 │   ├── recordset.py           — Recordset, Record, Schema (+ to_pandas(), to_csv())
 │   └── rtl.py                 — RtlCompiler.compile, AtpToRtlSerializer, RtlCompileError
-├── src/                       — Rust-ядро (cdylib → модуль pyregtab._core)
+├── src/                       — Rust-ядро (cdylib → модуль regtab._core)
 │   ├── itm/                   — syntax + semantics (порт ru.icc.regtab.itm)
 │   ├── atp/                   — spec (enum'ы) + matcher (порт ru.icc.regtab.atp)
 │   ├── interpret/             — интерпретатор (порт ru.icc.regtab.interpret)
@@ -198,18 +198,18 @@ RTL-ограничения `"regex"` сегодня исполняются `java
   время, один из самых быстрых движков вообще);
 - если используются → **`fancy-regex`** (тот же API, поддержка lookaround, медленнее
   на этих конструкциях).
-Зафиксировать выбранный диалект в документации pyRegTab как контракт; расхождения
+Зафиксировать выбранный диалект в документации RegTab как контракт; расхождения
 с Java-семантикой (например, `\d` и Unicode) — задокументировать и покрыть тестами.
 
 ### 4.4 Python-callbacks (Custom-предикаты и Bindings)
 
 `CellPredicate.Custom` и `ItemFilterConditionSpec.Custom` в Java принимают лямбды.
-В pyRegTab они принимают Python-callable.
+В RegTab они принимают Python-callable.
 
 Кроме того, jRegTab (с 2026-07-06, ветка `feature/rtl-ext-bindings`) поддерживает
 именованные привязки `EXT('name')` в RTL: `RtlCompiler.compile(rtl, Bindings)`,
 sealed-варианты `CellPredicate.External` / `FilterTerm.External`, сериализуемые
-обратно в `EXT('name')`. pyRegTab обязан зеркалировать: `compile(rtl, bindings)`
+обратно в `EXT('name')`. RegTab обязан зеркалировать: `compile(rtl, bindings)`
 с Python-callable (`bindings.cell(name, fn)` / `bindings.filter(name, fn)`),
 поддержка `EXT` в рукописном парсере (фаза 5) и в сериализаторе:
 
@@ -232,7 +232,7 @@ API повторяется 1:1 по классам и семантике; име
 с сохранением всех фабрик:
 
 ```python
-from pyregtab import TableSyntax, RtlCompiler, AtpMatcher, TableInterpreter
+from regtab import TableSyntax, RtlCompiler, AtpMatcher, TableInterpreter
 
 syntax = TableSyntax(3, 3)
 syntax.cell(0, 1).set_text("CA");  syntax.cell(0, 2).set_text("HU")
@@ -249,14 +249,14 @@ itm = AtpMatcher.match(pattern, syntax)          # InterpretableTable | None (в
 rs = TableInterpreter().interpret(itm)            # Recordset
 rs.schema.attributes                              # ['ND', 'AIRLINE', 'AIRPORT', 'MON']
 rs[0]["ND"]                                       # '0'
-df = rs.to_pandas()                               # бонус-интеграция (extras: pyregtab[pandas])
+df = rs.to_pandas()                               # бонус-интеграция (extras: regtab[pandas])
 ```
 
-Таблица соответствий (фрагмент, полная — в docs pyRegTab):
+Таблица соответствий (фрагмент, полная — в docs RegTab):
 
 | Java | Python |
 |---|---|
-| `RtlCompiler.compile(String)` → `TablePattern` | `RtlCompiler.compile(str)` → `TablePattern` (модульная функция `pyregtab.compile()` — алиас) |
+| `RtlCompiler.compile(String)` → `TablePattern` | `RtlCompiler.compile(str)` → `TablePattern` (модульная функция `regtab.compile()` — алиас) |
 | `AtpMatcher.match(p, s)` → `Optional<InterpretableTable>` | `AtpMatcher.match(p, s)` → `InterpretableTable \| None` |
 | `TablePattern.of(sub1, sub2)` | `TablePattern.of(sub1, sub2)` (varargs → `*args`) |
 | `Quantifier.oneOrMore()` | `Quantifier.one_or_more()` |
@@ -294,11 +294,11 @@ Java-стиль (`cell.set_text("x")`). Рекомендация — properties 
 ### 5.2 Статус RTL.g4
 
 - `RTL.g4` остаётся **единственной нормативной спецификацией** языка RTL; живёт
-  в jregtab, в pyregtab — копия с CI-проверкой синхронности (job сравнивает hash
+  в jregtab, в regtab — копия с CI-проверкой синхронности (job сравнивает hash
   с upstream-версией, зафиксированной в файле `grammar/UPSTREAM`).
 - Любое изменение языка проходит цикл: правка `RTL.g4` в jregtab → расширение
   conformance-корпуса → реализация в обоих парсерах (ANTLR-генерация в jregtab,
-  рукописная в pyregtab) → зелёный корпус в обоих CI.
+  рукописная в regtab) → зелёный корпус в обоих CI.
 
 ### 5.3 Общий conformance-корпус
 
@@ -326,15 +326,15 @@ Java-стиль (`cell.set_text("x")`). Рекомендация — properties 
 
 ## 6. Структура репозитория и упаковка
 
-- Новый репозиторий `regtab/pyregtab` (GitHub), зеркальный по духу jregtab:
+- Новый репозиторий `regtab/regtab` (GitHub), зеркальный по духу jregtab:
   README, mkdocs-документация (переиспользование docs jregtab с заменой примеров на Python).
 - `pyproject.toml`: `build-backend = maturin`, `requires-python >= 3.10`;
   abi3-wheels (`abi3-py310`) — одна сборка на все поддерживаемые CPython.
 - Wheels: `PyO3/maturin-action` — `win_amd64`, `manylinux_x86_64/aarch64`,
   `macosx_x86_64/arm64`.
 - `sdist` собирается из исходников (пользователю нужен Rust-toolchain — редкий случай).
-- Версионирование: pyRegTab стартует с `0.1.0`; соответствие функциональности версии
-  jRegTab фиксируется в README («pyRegTab 0.1.x ≙ jRegTab 0.1.2»).
+- Версионирование: RegTab стартует с `0.1.0`; соответствие функциональности версии
+  jRegTab фиксируется в README («RegTab 0.1.x ≙ jRegTab 0.1.2»).
 
 ---
 
@@ -366,7 +366,7 @@ conformance-корпус зелёный в обоих проектах**.
 | Риск | Вероятность | Смягчение |
 |---|---|---|
 | Расхождение рукописного парсера с нормативной `RTL.g4` | средняя | conformance-корпус (§5.3): позитив+негатив+каноническая форма; структура парсера 1:1 с правилами грамматики |
-| Дрейф языка RTL между jregtab и pyregtab при будущих изменениях | средняя | процесс §5.2: сначала грамматика и корпус, потом обе реализации; CI-hash-проверка |
+| Дрейф языка RTL между jregtab и regtab при будущих изменениях | средняя | процесс §5.2: сначала грамматика и корпус, потом обе реализации; CI-hash-проверка |
 | Расхождение семантики регулярок Java ↔ Rust | средняя | аудит фикстур в фазе 0; `regex`/`fancy-regex`; дифф-тесты (§7.3) |
 | Расхождение поведения matcher'а (порядок перебора квантификаторов, жадность) | средняя | порт «построчно», дифф-тесты на 1 500 вариантах |
 | Unicode: Java UTF-16 vs Rust UTF-8 (индексы в StringExtractor, split) | средняя | смещения по code points либо литеральным разделителям; тесты с кириллицей |
@@ -387,7 +387,7 @@ conformance-корпус зелёный в обоих проектах**.
       wheels на Windows и Linux (GitHub Actions, maturin-action).
 - [x] Утвердить стиль API (properties vs `set_*`; §4.6) и имя пакета на PyPI.
 - [x] **Точка выхода**: при блокере — переключение на C++ (вариант B), §3.B.
-- Результат: утверждённые решения, репозиторий-скелет `pyregtab`.
+- Результат: утверждённые решения, репозиторий-скелет `regtab`.
 
 ### Фаза 1 — ITM syntax + Recordset (1–1.5 нед.)
 - [x] Порт `itm.syntax` (11 классов) на Rust: арена + индексы (§4.2).
@@ -429,7 +429,7 @@ conformance-корпус зелёный в обоих проектах**.
 - [x] `to_pandas()`, `to_csv()`, `__repr__`, типизация (`py.typed`, stubs для `_core`).
 
 ### Фаза 7 — CI/CD, документация, релиз (1 нед.)
-- [x] maturin-action матрица wheels, публикация на PyPI (`pyregtab 0.1.0`,
+- [x] maturin-action матрица wheels, публикация на PyPI (`regtab 0.1.0`,
       2026-07-07; сразу через trusted publishing, без промежуточного TestPyPI).
 - [x] mkdocs-сайт (адаптация docs jregtab: getting-started, RTL reference — общий,
       API reference — Python).
@@ -443,7 +443,7 @@ conformance-корпус зелёный в обоих проектах**.
 
 1. **Ядро**: утвердить Rust (вариант A); C++ остаётся точкой выхода фазы 0.
 2. **Стиль API**: properties (`cell.text = "..."`) или Java-зеркальный (`cell.set_text(...)`)?
-3. **Имя пакета на PyPI**: `pyregtab` (рекомендуется) — проверить доступность имени.
+3. **Имя пакета на PyPI**: `regtab` (рекомендуется) — проверить доступность имени.
 4. **Conformance-корпус**: отдельный репозиторий `regtab/rtl-conformance` или
    директории-копии в обоих проектах с CI-проверкой синхронности?
 5. **Минимальная версия Python**: 3.10 (рекомендуется) или ниже/выше?
@@ -452,9 +452,9 @@ conformance-корпус зелёный в обоих проектах**.
 7. **Доработка jregtab** — РЕАЛИЗОВАНО 2026-07-07 (`jregtab/plans/RTL_CONFORMANCE_CI.md`,
    ветка `feature/rtl-conformance-ci`): корпус `jregtab/conformance/` (151 позитивная
    пара с каноническими формами + 15 негативных кейсов, включая `EXT`), контракт
-   в `conformance/README.md`, CI-job `conformance`. Для pyRegTab: пин на commit
+   в `conformance/README.md`, CI-job `conformance`. Для RegTab: пин на commit
    jregtab, копия корпуса, pytest-аналог `RtlConformanceTest` (фаза 5).
-8. **Embedded DSL в pyRegTab** — РЕАЛИЗОВАНО (0.2.0): пакет `pyregtab.dsl` —
+8. **Embedded DSL в RegTab** — РЕАЛИЗОВАНО (0.2.0): пакет `regtab.dsl` —
    чистый Python-слой поверх ATP-фабрик (без изменений Rust-ядра), зеркалящий
    jregtab `ru.icc.regtab.dsl`; snake_case (`.one_or_more()`, `.and_()`,
    `.split_by()`); эскейп-хэтч `where(...)` через `CellPredicate.custom` /
@@ -469,14 +469,14 @@ conformance-корпус зелёный в обоих проектах**.
 
 ## 11. Статус реализации (сверка 2026-07-10)
 
-План реализован: вариант A (Rust + PyO3 + maturin), релизы `pyregtab` 0.1.0 →
+План реализован: вариант A (Rust + PyO3 + maturin), релизы `regtab` 0.1.0 →
 0.1.1 → 0.2.0 на PyPI, паритет с jRegTab 0.4.1. Критерий готовности §7 выполнен:
 1 500/1 500 вариантов зелёные, дифф с jRegTab пуст (750/750), conformance-корпус
 зелёный в CI обоих проектов. Все открытые вопросы §10 решены (Rust; `cell.text`
-property + `set_text()`; имя `pyregtab`; корпус копиями с пином; Python ≥ 3.10;
+property + `set_text()`; имя `regtab`; корпус копиями с пином; Python ≥ 3.10;
 pure-Python-фолбэк не делается — достаточно sdist).
 
-Сверх плана: embedded RTL DSL (`pyregtab.dsl`, 0.2.0) и IDE-поддержка RTL
+Сверх плана: embedded RTL DSL (`regtab.dsl`, 0.2.0) и IDE-поддержка RTL
 (`ide/`, зеркало jRegTab 0.4.0).
 
 Закрыто при сверке (0.3.0): `AtpMatcher.match_many` (§4.5) — параллельный

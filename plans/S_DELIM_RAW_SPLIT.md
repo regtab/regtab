@@ -13,7 +13,7 @@
 
 `S_delim = (δ, S_atom)` по формальной модели (`def:delimited-content-spec`)
 декомпозирует текст ячейки на подстроки `sₖ ∈ Σ*` и применяет `S_atom` к каждой
-**как есть**. pyRegTab нарушал это в одном месте — `split_with_spans` в
+**как есть**. RegTab нарушал это в одном месте — `split_with_spans` в
 [src/matcher.rs](../src/matcher.rs): каждый токен прогонялся через `java_trim`,
 а пустые молча выбрасывались. Делимитированная спецификация оказывалась
 единственной, где текст не доходил до атома сырым — атомарные и compound-сегменты
@@ -117,7 +117,7 @@ fn split_with_spans(delim: &str, text: &str, base: usize) -> Vec<(usize, String,
 `conformance/UPSTREAM` перепинен на `035ff1a139e885e4cea85aa66a33e89a6b30f8c9` /
 `v0.5.0`; `conformance/` синкнут из jregtab **побайтово** (`git show <tag>:<path>`
 в бинарном режиме, без какой-либо EOL-конверсии). `UPSTREAM` — файл, локальный
-для pyRegTab, его нужно пересоздавать после синка.
+для RegTab, его нужно пересоздавать после синка.
 
 Пришло из upstream (диффстат v0.4.1 → v0.5.0 по `conformance/` — ровно 20 файлов):
 
@@ -221,7 +221,7 @@ tests/fixtures/                     не тронуты — 0 изменённы
 ## 10. Версия
 
 Ломающее изменение поведения → следующий релиз минимум **0.5.0**. Бампу подлежат
-`Cargo.toml`, `Cargo.lock`, `pyproject.toml` и `python/pyregtab/__init__.py`
+`Cargo.toml`, `Cargo.lock`, `pyproject.toml` и `python/regtab/__init__.py`
 (`__version__`). Учесть, что `docs/rtl-reference.md` уже содержит
 `!!! warning "Changed in 0.5.0"`, поэтому бамп и релиз делаются вместе.
 

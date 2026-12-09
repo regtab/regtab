@@ -3,7 +3,7 @@ atomic content specification and inline REC(n) inside a delimited one request th
 same transformation, and it moves the anchor *attribute* -- name together with its
 values (port of jRegTab's RtlAnchorPositionFormsTest)."""
 
-from pyregtab import (
+from regtab import (
     AtpMatcher,
     RtlCompiler,
     SchemaConstructionStrategy,

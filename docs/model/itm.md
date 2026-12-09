@@ -1,6 +1,6 @@
 # Interpretable Table Model (ITM)
 
-The **Interpretable Table Model (ITM)** is the formal model that pyRegTab uses to represent a
+The **Interpretable Table Model (ITM)** is the formal model that RegTab uses to represent a
 document table at two complementary levels: a *syntactic layer* that captures the raw
 structure, formatting, and content of cells, and a *semantic layer* that records the items
 derived from those cells together with the interpretation actions that relate items to
@@ -358,7 +358,7 @@ satisfy the constraints of the chosen operation (Tab. I in the paper):
 **Definition (Recordset):** given a schema `S = ⟨a₁, …, aₙ⟩`, a *record* is an
 n-tuple `⟨(a₁,v₁), …, (aₙ,vₙ)⟩`; a *recordset* is a finite **multiset** of records — as in the
 relational model, the order of records is not part of the result, whereas duplicates are.
-Implementations materialize a recordset as a sequence (e.g. for CSV export); pyRegTab, like the
+Implementations materialize a recordset as a sequence (e.g. for CSV export); RegTab, like the
 reference implementation, emits records in the order in which their anchors were visited during
 working state completion and, for an anchor carrying several records after a join, in the
 nested-loop order of the join. This order is a documented default, not a guarantee of the model.

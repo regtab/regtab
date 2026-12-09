@@ -6,11 +6,11 @@
 **Предшественники:** [PERF_LARGE_TABLES.md](PERF_LARGE_TABLES.md),
 [PERF_MEMORY_LAYOUT.md](PERF_MEMORY_LAYOUT.md).
 **Эксперимент:** `D:\shig\code\regtab\regtab-eval-performance`, актуальный прогон
-`results/2026-11-12_linux-dedicated-pyregtab-0.7.3`.
+`results/2026-11-12_linux-dedicated-regtab-0.7.3`.
 
 ## 1. Контекст и ожидаемый предел выигрыша
 
-В pyRegTab 0.7.3 сопоставление и интерпретация одной таблицы последовательны. GIL для
+В RegTab 0.7.3 сопоставление и интерпретация одной таблицы последовательны. GIL для
 нативного кода уже отпускается, поэтому разные таблицы можно обрабатывать параллельно;
 `AtpMatcher.match_many` дополнительно распараллеливает только сопоставление пакета таблиц.
 Внутри `TableInterpreter.interpret` параллелизма пока нет.
@@ -395,7 +395,7 @@ Vec и затем копировать их в flat buffer. Память все�
 - `InterpreterCfg::num_threads: usize`, по умолчанию `1`.
 - `TableInterpreter().with_num_threads(n)` в `src/py.rs` и `_core.pyi`; builder, положительное целое,
   `0` и отрицательные значения отклоняются с понятной ошибкой.
-- `python -m pyregtab.runner ... --threads N`, по умолчанию `1`. Существующие аргументы, коды
+- `python -m regtab.runner ... --threads N`, по умолчанию `1`. Существующие аргументы, коды
   возврата и формат выхода не меняются.
 - Внутренние Rust/perf-runner переключатели: providers, record generation, consistency, ItemIndex,
   action sorting, regex strategy, число заданий на работника, Vec/flat provider results. Python API
@@ -412,17 +412,17 @@ regex-кэши и работу по подготовке/инициализац�
 
 Не менять входы ATBench, решения, эталоны, компаратор и исторические результаты.
 
-1. `tools/pyregtab_timing_runner.py`: принять `--threads N`, передать его в
+1. `tools/regtab_timing_runner.py`: принять `--threads N`, передать его в
    `TableInterpreter.with_num_threads` и вывести значение в JSON.
-2. `bench.py`: опционально читать `PYREGTAB_THREADS=1` и добавлять `--threads N` только pyRegTab.
+2. `bench.py`: опционально читать `REGTAB_THREADS=1` и добавлять `--threads N` только RegTab.
    Команда и число потоков попадают в `results.json` и текстовый отчёт.
 3. Сохранять provenance движка: путь/SHA-256 wheel либо явный идентификатор сборки, Git HEAD и hash
-   diff. Одного `pyregtab.__version__ == 0.7.3` недостаточно.
+   diff. Одного `regtab.__version__ == 0.7.3` недостаточно.
 4. Сохранять psutil peak RSS для сопоставимости. В Linux-раннер дополнительно вывести
    `resource.getrusage(RUSAGE_SELF).ru_maxrss`, поскольку опрос каждые 5 мс может пропустить короткий
    пик. Новое поле не заменяет старое задним числом.
 5. Новые прогоны складывать в новые `results/<run-id>/`; актуальную методику дополнить opt-in
-   режимом. Исторические утверждения об однопоточном pyRegTab не переписывать задним числом.
+   режимом. Исторические утверждения об однопоточном RegTab не переписывать задним числом.
 6. Дополнительные синтетические нагрузки генерировать существующим `perf_runner`/тестовыми helpers
    или хранить в явно отделённых fixtures. Не подменять ими ATBench и не включать их в сравнение с
    официальными эталонами.
@@ -520,7 +520,7 @@ regex-кэши и работу по подготовке/инициализац�
 
 В одной сессии на одной машине сравнивать:
 
-1. немодифицированный pyRegTab 0.7.3;
+1. немодифицированный RegTab 0.7.3;
 2. изменённый код с `num_threads=1` — цена рефакторинга, локальных кэшей и точного выделения;
 3. изменённый код с `num_threads=2/4/8/16/24`.
 
@@ -595,12 +595,12 @@ wall, не может дать такую экономию даже при бе�
 - `src/semantics.rs` — read-only work/output helpers и дополнительные кандидаты из §9; логика фильтров
   и действий не меняется.
 - `src/recordset.rs` — checked плоский конструктор.
-- `src/py.rs`, `python/pyregtab/_core.pyi`, `python/pyregtab/runner.py` — opt-in конфигурация.
+- `src/py.rs`, `python/regtab/_core.pyi`, `python/regtab/runner.py` — opt-in конфигурация.
 - `examples/perf_runner.rs` — потоки, независимые режимы, счётчики и синтетические нагрузки.
 - `src/tests.rs`, `tests/test_api.py`, `tests/test_join_concat.py`, `tests/test_runner.py` — проверки.
 - `tools/differential.py` — corpus с заданным числом потоков.
 - `README.md`, `docs/api.md`, `docs/architecture.md` — только фактически оставленный API.
-- `regtab-eval-performance/tools/pyregtab_timing_runner.py`, `bench.py`, `docs/methodology.md` —
+- `regtab-eval-performance/tools/regtab_timing_runner.py`, `bench.py`, `docs/methodology.md` —
   протокол и provenance новых замеров.
 
 ## 17. Допущения и последующая работа с памятью
@@ -633,7 +633,7 @@ wall, не может дать такую экономию даже при бе�
 
 ### 19.1. Что осталось в реализации
 
-- `TableInterpreter.with_num_threads(n)` и `python -m pyregtab.runner --threads N`; по умолчанию
+- `TableInterpreter.with_num_threads(n)` и `python -m regtab.runner --threads N`; по умолчанию
   `1`, существующий последовательный путь не создаёт пул и не выполняет дополнительные измерения
   работы.
 - Scoped native executor на `std::thread::scope` + Rayon `spawn_handler`: пул создаётся лениво и
@@ -664,7 +664,7 @@ worker-local аренами и offsets. В компонентном Rust-зам�
 
 - `cargo test` и `cargo test --no-default-features`: **54 теста** в каждой конфигурации.
 - `pytest tests -q`: **2022 теста**.
-- Обе конфигурации `cargo clippy --all-targets -- -D warnings` проходят; `ruff check` для pyRegTab и
+- Обе конфигурации `cargo clippy --all-targets -- -D warnings` проходят; `ruff check` для RegTab и
   изменённых инструментов эксперимента проходит.
 - `tools/atbench_bytecmp.py --threads 4`: **244/244 решения, 0 расхождений** с jRegTab по кодам и
   байтам выхода. Во всех финальных ATBench-конфигурациях SHA-256 выхода также совпал с baseline.

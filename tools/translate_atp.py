@@ -23,7 +23,7 @@ def snake(name: str) -> str:
 # `new X.Y(...)` / `X.Y.INSTANCE` -> Python factory on class X
 CTOR_FACTORY_ROOTS = {"CellPredicate", "FilterTerm", "StringExtractor"}
 
-INT_MAX = "UNBOUNDED"  # Integer.MAX_VALUE -> pyregtab.UNBOUNDED
+INT_MAX = "UNBOUNDED"  # Integer.MAX_VALUE -> regtab.UNBOUNDED
 
 
 class Translator:
@@ -439,7 +439,7 @@ jRegTab's AtpTaskNNNTest.java fluent builders (see tools/translate_atp.py).
 Do not edit by hand except to fix translation issues."""
 
 # flake8: noqa
-from pyregtab import (
+from regtab import (
     ActionSpec,
     AtomicContentSpec,
     CellMatchCondition,

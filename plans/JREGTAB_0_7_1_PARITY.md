@@ -2,7 +2,7 @@
 
 **Статус:** РЕАЛИЗОВАН (2026-09-08; результаты и отклонения от плана — в §7)
 **Дата:** 2026-09-08
-**Upstream:** `d:\YandexDisk\code2\jregtab` @ v0.7.1 (`f009333`); pyRegTab до этого плана —
+**Upstream:** `d:\YandexDisk\code2\jregtab` @ v0.7.1 (`f009333`); RegTab до этого плана —
 паритет с jRegTab 0.5.1.
 **Характер:** ломающее изменение семантики (`JOIN` → произведение записей, прежняя
 свёртка — `CONCAT`), новый синтаксис (`CONCAT`, именованный ключ, `{0}`/`{1}`),
@@ -13,11 +13,11 @@
 
 ## 1. Контекст
 
-jRegTab с 0.5.1 до 0.7.1 получил шесть работ (`jregtab/plans/INDEX.md`), pyRegTab отстал по
+jRegTab с 0.5.1 до 0.7.1 получил шесть работ (`jregtab/plans/INDEX.md`), RegTab отстал по
 всем. Потребитель — `regtab-eval-on-atbench`: 244 RTL-решения на ATBench, раннер
 `tools/regtab-runner/RtlRunner.java` на `ru.icc.regtab:regtab:0.7.1`; три решения используют
 новый `JOIN` (произведение), страта subtitle зависит от сабровов нулевой ширины, крупные
-таблицы (до 1,19 млн ячеек) — от индекса провайдеров 0.5.2. Цель: pyRegTab исполняет все 244
+таблицы (до 1,19 млн ячеек) — от индекса провайдеров 0.5.2. Цель: RegTab исполняет все 244
 решения с побайтно тем же `output.csv`, что и Java-раннер, и проходит новый conformance-корпус.
 
 | jRegTab | план апстрима | что переносится |
@@ -78,8 +78,8 @@ jRegTab с 0.5.1 до 0.7.1 получил шесть работ (`jregtab/plans
   `ActionSpec.join(...)` с `key=` (int | str | RecordKey | iterable), `key_positions=` сохранён;
   `ActionSpec.key` / `.key_positions`; `TableInterpreter.with_strict_preconditions(bool)`,
   `.diagnostics()`; `Quantifier.exactly(0|1)`.
-- `pyregtab.dsl`: `concat(...)`, `join(...)` с ведущим ключом (int / str / set / RecordKey).
-- CLI-раннер `python -m pyregtab.runner <pattern.rtl>` — контракт `RtlRunner.java` из
+- `regtab.dsl`: `concat(...)`, `join(...)` с ведущим ключом (int / str / set / RecordKey).
+- CLI-раннер `python -m regtab.runner <pattern.rtl>` — контракт `RtlRunner.java` из
   regtab-eval-on-atbench: `./input.csv` → `./output.csv`, заголовок всегда, RFC 4180 с
   многострочными ячейками, неровные строки дополняются, `None` → `""`, коды 0/1/2;
   диагностики интерпретатора — в stderr.
@@ -94,7 +94,7 @@ jRegTab с 0.5.1 до 0.7.1 получил шесть работ (`jregtab/plans
   `test_dsl.py` — `JOIN(0)` → `CONCAT(0)`; task-раннер и раннер semantic-секции требуют
   пустых `diagnostics()` (как в апстриме).
 - Внешняя проверка: все 244 решения regtab-eval-on-atbench через Java-раннер и через
-  `python -m pyregtab.runner`, побайтное сравнение `output.csv`; время на крупных входах.
+  `python -m regtab.runner`, побайтное сравнение `output.csv`; время на крупных входах.
 
 ## 6. Документация и версия
 
@@ -102,7 +102,7 @@ jRegTab с 0.5.1 до 0.7.1 получил шесть работ (`jregtab/plans
 `docs/architecture.md`, `docs/embedded-rtl.md`, `docs/index.md`, `README.md` — порт правок
 апстрима в Python-терминах; `grammar/RTL.g4` + `grammar/UPSTREAM`, `conformance/` +
 `conformance/UPSTREAM` — v0.7.1; версия 0.7.1 в `Cargo.toml`, `pyproject.toml`,
-`python/pyregtab/__init__.py`; CI: differential-job на v0.7.1.
+`python/regtab/__init__.py`; CI: differential-job на v0.7.1.
 
 ## 7. Результат
 
@@ -122,12 +122,12 @@ diff -r -x UPSTREAM ../jregtab/conformance conformance — расхождени�
 ```
 
 **Внешняя проверка (regtab-eval-on-atbench, 244 решения с данными):** Java-раннер на
-`ru.icc.regtab:regtab:0.7.1` и `python -m pyregtab.runner` дают **побайтно одинаковый
+`ru.icc.regtab:regtab:0.7.1` и `python -m regtab.runner` дают **побайтно одинаковый
 `output.csv` во всех 244 кейсах** (скрипт `atbench_diff.py` в scratchpad сессии; итог
 `Counter({'same': 244})`). Суммарное время 244 прогонов: Java 71 с (включая старт JVM),
-pyRegTab 46 с. Самый крупный вход `stack_test11` (84 888 × 14 = 1,19 млн ячеек, identity-паттерн):
-Java 7,0 с, pyRegTab 7,5 с (парсинг CSV 1,0 с, матчинг 0,7 с, интерпретация 5,2 с, запись 0,6 с);
-до индекса провайдеров этот кейс в pyRegTab был квадратичным (как в jRegTab 0.5.1).
+RegTab 46 с. Самый крупный вход `stack_test11` (84 888 × 14 = 1,19 млн ячеек, identity-паттерн):
+Java 7,0 с, RegTab 7,5 с (парсинг CSV 1,0 с, матчинг 0,7 с, интерпретация 5,2 с, запись 0,6 с);
+до индекса провайдеров этот кейс в RegTab был квадратичным (как в jRegTab 0.5.1).
 
 **Отклонения от плана и решения по ходу:**
 
@@ -152,4 +152,4 @@ Java 7,0 с, pyRegTab 7,5 с (парсинг CSV 1,0 с, матчинг 0,7 с, 
 7. `PERF_MEMORY_LAYOUT` (0.5.3) не переносился: Rust-ядро и так хранит ячейки/items плоскими
    структурами.
 8. Regtab-eval-on-atbench не менялся: замена `java -jar regtab-runner.jar <rtl>` на
-   `python -m pyregtab.runner <rtl>` в `harness/run.py` — решение того проекта.
+   `python -m regtab.runner <rtl>` в `harness/run.py` — решение того проекта.

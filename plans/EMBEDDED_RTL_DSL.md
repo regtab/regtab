@@ -1,18 +1,18 @@
-# План: Embedded RTL как встроенный DSL для pyRegTab (`pyregtab.dsl`)
+# План: Embedded RTL как встроенный DSL для RegTab (`regtab.dsl`)
 
 ## Контекст
 
-Сегодня pyRegTab позволяет задавать паттерны извлечения двумя способами: лаконичной
+Сегодня RegTab позволяет задавать паттерны извлечения двумя способами: лаконичной
 **RTL-строкой** (`RtlCompiler.compile("...")`) и многословным **ATP API**
 (`TablePattern.of(SubtablePattern.of(...))` — см.
-[tests/atp_patterns.py](d:/YandexDisk/code2/pyregtab/tests/atp_patterns.py)). В jRegTab есть третий,
+[tests/atp_patterns.py](d:/YandexDisk/code2/regtab/tests/atp_patterns.py)). В jRegTab есть третий,
 объединяющий достоинства обоих слой — **Embedded RTL** (`ru.icc.regtab.dsl.Rtl.*`): краткие
 fluent-фабрики (`table/subtable/row/cell/rec/skip/...`), которые читаются почти как RTL, но при этом
 являются обычным кодом на языке-хозяине. Это даёт автодополнение в IDE, структурную проверку типов,
-композицию паттернов через обычные переменные и escape-hatch на лямбдах. В pyRegTab эквивалента нет.
-План миграции pyRegTab
-([plans/PYREGTAB_MIGRATION_PLAN.md:453-459](d:/YandexDisk/code2/pyregtab/plans/PYREGTAB_MIGRATION_PLAN.md#L453))
-уже зафиксировал решение (2026-07-06) добавить это как пост-0.1 модуль `pyregtab.dsl`.
+композицию паттернов через обычные переменные и escape-hatch на лямбдах. В RegTab эквивалента нет.
+План миграции RegTab
+([plans/REGTAB_MIGRATION_PLAN.md:453-459](d:/YandexDisk/code2/regtab/plans/REGTAB_MIGRATION_PLAN.md#L453))
+уже зафиксировал решение (2026-07-06) добавить это как пост-0.1 модуль `regtab.dsl`.
 
 Данный план реализует этот DSL. Ключевые факты, установленные при исследовании:
 
@@ -22,14 +22,14 @@ fluent-фабрики (`table/subtable/row/cell/rec/skip/...`), которые �
   `CellPredicate.custom`/`external`, `FilterTerm.custom`/`external`,
   `ItemFilterConditionSpec.custom`, `StringExtractor.custom` и `Bindings`.
 - **Эквивалентность напрямую проверяема.** `TablePattern.__eq__` — глубокое структурное сравнение
-  ([src/py.rs:2389](d:/YandexDisk/code2/pyregtab/src/py.rs#L2389)); `AtpToRtlSerializer.serialize`
+  ([src/py.rs:2389](d:/YandexDisk/code2/regtab/src/py.rs#L2389)); `AtpToRtlSerializer.serialize`
   делает round-trip. Инвариант, который нужно гарантировать: `dsl_pattern == RtlCompiler.compile(rtl)`
   для паттернов без лямбд (зеркало `DslSpikeTest.assertMirrors` из jRegTab).
 
 ### Зафиксированные решения
 
 - **Именование: snake_case, единая каноническая поверхность** (соответствует pandas/polars/PEP 8 и
-  уже существующему snake_case API pyRegTab; camelCase-алиасов в v1 нет — их тривиально добавить
+  уже существующему snake_case API RegTab; camelCase-алиасов в v1 нет — их тривиально добавить
   позже при необходимости).
 - **Операторы: только методы в v1.** Канонические `.one_or_more()/.exactly(n)/.and_()/.or_()`.
   Пока без перегрузки `+x`/`x*n`/`&`/`|` (отложено, тонкий будущий слой).
@@ -46,13 +46,13 @@ fluent-фабрики (`table/subtable/row/cell/rec/skip/...`), которые �
 Новый чисто-Python модуль в дереве maturin `python-source` (автоматически попадает в wheel, правок
 конфигурации сборки не требуется):
 
-- `python/pyregtab/dsl.py` — весь DSL в одном файле (оценка ~500-700 строк). Полностью
+- `python/regtab/dsl.py` — весь DSL в одном файле (оценка ~500-700 строк). Полностью
   аннотирован типами (в пакете есть `py.typed`). Разбивать на пакет `dsl/` — только если перерастёт
   один файл.
-- Подключение в [python/pyregtab/__init__.py](d:/YandexDisk/code2/pyregtab/python/pyregtab/__init__.py):
-  добавить `from pyregtab import dsl`, чтобы `pyregtab.dsl` был импортируемым, и добавить `"dsl"` в
+- Подключение в [python/regtab/__init__.py](d:/YandexDisk/code2/regtab/python/regtab/__init__.py):
+  добавить `from regtab import dsl`, чтобы `regtab.dsl` был импортируемым, и добавить `"dsl"` в
   `__all__`. **Не** поднимать имена DSL (`VAL`, `ST`, `C`, ...) в верхнеуровневое пространство имён
-  `pyregtab` — они живут в `pyregtab.dsl` и используются через `from pyregtab.dsl import *` (модуль
+  `regtab` — они живут в `regtab.dsl` и используются через `from regtab.dsl import *` (модуль
   задаёт собственный `__all__`). Это исключает засорение и коллизии основного namespace.
 
 ## Ядро дизайна — единственная нетривиальная часть: билдер `Prov`
@@ -91,7 +91,7 @@ anchor_pos=, split_delimiter=)` и т. д. Это сохраняет пофак�
 Контекстные аргументы резолвятся через небольшой маркер `Ctx`/`CtxAvp`: `lit(text)` →
 `ProviderSpec.ctx_val` под REC/JOIN, иначе `ctx_attr`; `ctx_avp(a, v)` → `ProviderSpec.ctx_avp`.
 
-## Полный словарь (RTL → `pyregtab.dsl` → нижележащая ATP-фабрика)
+## Полный словарь (RTL → `regtab.dsl` → нижележащая ATP-фабрика)
 
 Уровни и квантификаторы:
 - `{...}`/`[...]` → `table(...)`, `subtable(...)`, `row(...)`, `subrow(...)` →
@@ -160,10 +160,10 @@ anchor_pos=, split_delimiter=)` и т. д. Это сохраняет пофак�
 
 ## Версия, упаковка и попутный фикс существующей рассинхронизации
 
-- Поднять до **0.2.0** в [Cargo.toml](d:/YandexDisk/code2/pyregtab/Cargo.toml),
-  [Cargo.lock](d:/YandexDisk/code2/pyregtab/Cargo.lock),
-  [pyproject.toml](d:/YandexDisk/code2/pyregtab/pyproject.toml) **и**
-  [python/pyregtab/__init__.py](d:/YandexDisk/code2/pyregtab/python/pyregtab/__init__.py)
+- Поднять до **0.2.0** в [Cargo.toml](d:/YandexDisk/code2/regtab/Cargo.toml),
+  [Cargo.lock](d:/YandexDisk/code2/regtab/Cargo.lock),
+  [pyproject.toml](d:/YandexDisk/code2/regtab/pyproject.toml) **и**
+  [python/regtab/__init__.py](d:/YandexDisk/code2/regtab/python/regtab/__init__.py)
   `__version__` — который сейчас устарел на `"0.1.0"` (рассинхрон с релизом 0.1.1); выровнять все
   четыре.
 
@@ -181,10 +181,10 @@ anchor_pos=, split_delimiter=)` и т. д. Это сохраняет пофак�
   `custom` несериализуем, проверять его поведенчески через раннер фикстур, а не через `==`).
 
 Переиспользовать существующую инфраструктуру: `task_rtl(id)`/`run_task_variant` из
-[tests/task_runner.py](d:/YandexDisk/code2/pyregtab/tests/task_runner.py) для поведенческих проверок.
+[tests/task_runner.py](d:/YandexDisk/code2/regtab/tests/task_runner.py) для поведенческих проверок.
 
 **Корпусный структурный паритет (stretch, рекомендуется):** адаптировать
-[tools/translate_atp.py](d:/YandexDisk/code2/pyregtab/tools/translate_atp.py), добавив режим `--dsl`,
+[tools/translate_atp.py](d:/YandexDisk/code2/regtab/tools/translate_atp.py), добавив режим `--dsl`,
 который перенацеливает эмиттеры (`constructor`/`qualified_call`/`provider_call`/`action_call`) на
 поверхность DSL, генерируя `tests/dsl_patterns.py` для всего бенчмарк-корпуса; параметризованный тест
 затем проверяет `dsl_pattern_NNN() == RtlCompiler.compile(task_rtl(NNN))` для каждой задачи без лямбд,
@@ -192,12 +192,12 @@ anchor_pos=, split_delimiter=)` и т. д. Это сохраняет пофак�
 трудоёмким — откатиться к 26 ручным зеркалам (планка самого jRegTab).
 
 Шаги сквозной верификации:
-1. `maturin develop --release` (изменений Rust нет, но пересобирает mixed-wheel, чтобы `pyregtab.dsl`
+1. `maturin develop --release` (изменений Rust нет, но пересобирает mixed-wheel, чтобы `regtab.dsl`
    импортировался).
 2. `pytest tests/test_dsl.py -q` — тесты паритета + escape-hatch зелёные.
 3. `pytest tests -q` — полный набор (1142+ существующих тестов) по-прежнему зелёный; подтверждает
    отсутствие регрессий и чистый импорт модуля DSL.
-4. Smoke: `python -c "from pyregtab.dsl import *; from pyregtab import AtpMatcher; ..."` —
+4. Smoke: `python -c "from regtab.dsl import *; from regtab import AtpMatcher; ..."` —
    собрать задачу 001 и сопоставить её с фикстурой, чтобы убедиться, что путь через DSL реально
    даёт совпадение.
 
@@ -206,17 +206,17 @@ anchor_pos=, split_delimiter=)` и т. д. Это сохраняет пофак�
 - Новый `docs/embedded-rtl.md` (порт из jRegTab, snake_case, Python-идиомы —
   переменные-как-фрагменты, escape-hatch `where(...)`, таблица сравнения трёх API), добавить в
   nav mkdocs.
-- Добавить раздел «Embedded RTL» в [README.md](d:/YandexDisk/code2/pyregtab/README.md) и
-  [docs/api.md](d:/YandexDisk/code2/pyregtab/docs/api.md); упомянуть в
-  [docs/getting-started.md](d:/YandexDisk/code2/pyregtab/docs/getting-started.md).
+- Добавить раздел «Embedded RTL» в [README.md](d:/YandexDisk/code2/regtab/README.md) и
+  [docs/api.md](d:/YandexDisk/code2/regtab/docs/api.md); упомянуть в
+  [docs/getting-started.md](d:/YandexDisk/code2/regtab/docs/getting-started.md).
 - Обновить пункт-follow-up в плане миграции на «выполнено».
 
 ## Сводка изменений по файлам
 
 | Файл | Изменение |
 |---|---|
-| `python/pyregtab/dsl.py` | **новый** — DSL (фабрики, билдер `Prov`, диспатч kind в действиях, escape-hatch) |
-| `python/pyregtab/__init__.py` | ре-экспорт подмодуля `dsl`; добавить в `__all__`; поднять `__version__` до 0.2.0 |
+| `python/regtab/dsl.py` | **новый** — DSL (фабрики, билдер `Prov`, диспатч kind в действиях, escape-hatch) |
+| `python/regtab/__init__.py` | ре-экспорт подмодуля `dsl`; добавить в `__all__`; поднять `__version__` до 0.2.0 |
 | `Cargo.toml`, `Cargo.lock`, `pyproject.toml` | версия → 0.2.0 |
 | `tests/test_dsl.py` | **новый** — `assert_mirrors` + 20 задач-зеркал + 6 ad-hoc |
 | `tests/dsl_patterns.py` | **новый (stretch)** — сгенерированные корпусные зеркала DSL |
