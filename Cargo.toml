@@ -1,6 +1,6 @@
 [package]
 name = "regtab"
-version = "0.7.10"
+version = "0.7.11"
 edition = "2021"
 description = "Native core of RegTab: RTL compiler, ATP matcher and table interpreter"
 license = "MIT"

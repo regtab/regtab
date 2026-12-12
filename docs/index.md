@@ -109,4 +109,4 @@ Requires **Python 3.10+**; binary wheels for Windows, Linux, and macOS.
 ---
 
 !!! note "Status"
-    Current release: **0.7.10** (mixed named/anonymous anchor values preserved; jRegTab 0.7.1 API) · License: **MIT** · [PyPI](https://pypi.org/project/regtab/) · [GitHub](https://github.com/regtab/regtab)
+    Current release: **0.7.11** (fresh anonymous attribute names; jRegTab 0.7.1 API) · License: **MIT** · [PyPI](https://pypi.org/project/regtab/) · [GitHub](https://github.com/regtab/regtab)
