@@ -16,8 +16,9 @@ and interprets the match into a relational **recordset**:
 TableSyntax → RtlCompiler/TablePattern → AtpMatcher → TableInterpreter → Recordset
 ```
 
-**RegTab 0.7.9** is the first release under the RegTab / regtab name. Apart
-from the package and module rename, it preserves the established API and behavior.
+**RegTab 0.7.10** fixes recordset extraction for mixed named/anonymous live
+anchors. The schema combines the common named anchor attribute with one
+anonymous anchor attribute, so every live anchor value reaches its record.
 The matching engine provides complete hierarchical ATP backtracking and retry
 after soft semantic failures. A conservative fast path and snapshot-based
 rollback keep ordinary matching close to 0.7.4 performance, with reduced
@@ -242,7 +243,7 @@ introduced here first and then ported to jRegTab. RTL language changes follow
 the same process: they are developed in RegTab first, then ported to jRegTab
 together with the corresponding grammar and conformance updates.
 
-RegTab 0.7.9 is API-compatible with jRegTab 0.7.1 and uses the shared test
+RegTab 0.7.10 is API-compatible with jRegTab 0.7.1 and uses the shared test
 corpus. The embedded RTL DSL `regtab.dsl` is a port of jRegTab's
 `ru.icc.regtab.dsl` (added upstream in jRegTab 0.3.0).
 

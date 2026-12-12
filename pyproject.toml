@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "regtab"
-version = "0.7.9"
+version = "0.7.10"
 description = "RegTab: pattern-based extraction of recordsets from tables (RTL / ATP / ITM)"
 readme = "README.md"
 license = { text = "MIT" }

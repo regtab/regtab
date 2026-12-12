@@ -75,7 +75,7 @@ from regtab._core import (
 
 from regtab import dsl
 
-__version__ = "0.7.9"
+__version__ = "0.7.10"
 
 __all__ = [
     "TableSyntax", "Cell", "Row", "Subrow", "Subtable", "GridPosition",
