@@ -150,6 +150,19 @@ def test_mixed_anchor_missing_values_use_handler_without_replacing_values():
     }
 
 
+def test_mixed_anchor_generates_fresh_name_when_default_is_occupied():
+    expected = {
+        "schema": ["$a_1", "$a_2"],
+        "records": [
+            {"$a_1": "0", "$a_2": None},
+            {"$a_1": None, "$a_2": "8"},
+        ],
+    }
+    rtl = "[ [VAL: '$a_1'->AVP, ()->REC] ]\n[ [VAL: ()->REC] ]"
+    assert interpret_anchor_rows(rtl, [["0"], ["8"]], num_threads=1) == expected
+    assert interpret_anchor_rows(rtl, [["0"], ["8"]], num_threads=4) == expected
+
+
 def test_missing_value_handler():
     table = make_table([["a", "b"]])
     p = rtl_compile("[ [VAL : SR{1}->REC] [VAL] ]")

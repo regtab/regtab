@@ -13,7 +13,7 @@ use crate::semantics::{ActionInst, Diagnostic, ItemId, ItemIndex, OpInst, Semant
 use crate::spec::{EvalEnv, PyFunc, Transformation};
 use crate::syntax::SyntaxCore;
 use crate::util::{CoreResult, Text};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[cfg_attr(feature = "python", pyo3::pyclass(eq, eq_int, name = "SchemaConstructionStrategy", rename_all = "SCREAMING_SNAKE_CASE"))]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -461,6 +461,44 @@ fn anonymous_attribute(cfg: &InterpreterCfg, index: usize) -> String {
     cfg.anonymous_attribute_template.replace("%i", &index.to_string())
 }
 
+fn collect_attribute_domain(ws: &WorkingState, sem: &SemanticsCore) -> HashSet<String> {
+    let mut attributes: HashSet<String> = (0..ws.attr_count()).map(|id| ws.attr_name(id as u32).to_string()).collect();
+    for (i, item) in sem.cell_items.iter().enumerate() {
+        if item.ty == crate::spec::ItemType::Attribute {
+            attributes.insert(item.s.to_string());
+            if let Some(attribute) = ws.attr(sem, ItemId::Cell(i)) {
+                attributes.insert(attribute.to_string());
+            }
+        }
+    }
+    for (i, item) in sem.ctx_items.iter().enumerate() {
+        if item.ty == crate::spec::ItemType::Attribute {
+            attributes.insert(item.s.to_string());
+            if let Some(attribute) = ws.attr(sem, ItemId::Ctx(i)) {
+                attributes.insert(attribute.to_string());
+            }
+        }
+    }
+    attributes
+}
+
+fn fresh_anonymous_attribute(
+    cfg: &InterpreterCfg,
+    ws: &mut WorkingState,
+    attributes: &mut HashSet<String>,
+    start_index: usize,
+) -> (String, u32) {
+    let mut index = start_index;
+    loop {
+        let name = anonymous_attribute(cfg, index);
+        if attributes.insert(name.clone()) {
+            let id = ws.intern_attr(&name);
+            return (name, id);
+        }
+        index = index.checked_add(1).expect("anonymous attribute index overflow");
+    }
+}
+
 fn records_attributes_distinct_parallel(ws: &WorkingState, anchors: &[usize], pool: &rayon::ThreadPool) -> bool {
     pool.install(|| {
         use rayon::prelude::*;
@@ -579,6 +617,7 @@ fn construct_schema(
     sem: &SemanticsCore,
     anchors: &[usize],
 ) -> CoreResult<Schema> {
+    let mut attributes = collect_attribute_domain(ws, sem);
     let mut schema_attrs: Vec<String> = Vec::new();
     // Anonymous attribute (by position) → its interned id.
     let mut anon_map: HashMap<usize, u32> = HashMap::new();
@@ -605,8 +644,7 @@ fn construct_schema(
     let a1 = match a1 {
         Some(a) => a,
         None => {
-            let a1 = anonymous_attribute(cfg, 1);
-            let id = ws.intern_attr(&a1);
+            let (a1, id) = fresh_anonymous_attribute(cfg, ws, &mut attributes, 1);
             for &anchor in anchors {
                 if ws.val(sem, ItemId::Cell(anchor)).is_some() {
                     ws.set_avp_id(ItemId::Cell(anchor), id);
@@ -619,8 +657,7 @@ fn construct_schema(
     schema_attrs.push(a1);
 
     if anchors.iter().any(|&anchor| ws.attr_id(ItemId::Cell(anchor)).is_none()) {
-        let anonymous = anonymous_attribute(cfg, 1);
-        let id = ws.intern_attr(&anonymous);
+        let (anonymous, id) = fresh_anonymous_attribute(cfg, ws, &mut attributes, 1);
         for &anchor in anchors {
             let item = ItemId::Cell(anchor);
             if ws.attr_id(item).is_none() && ws.val(sem, item).is_some() {
@@ -647,8 +684,7 @@ fn construct_schema(
             None => {
                 let id = match anon_map.entry(pos_idx) {
                     std::collections::hash_map::Entry::Vacant(e) => {
-                        let anon = anonymous_attribute(cfg, pos_idx + 1);
-                        let id = ws.intern_attr(&anon);
+                        let (anon, id) = fresh_anonymous_attribute(cfg, ws, &mut attributes, pos_idx + 1);
                         e.insert(id);
                         schema_attrs.push(anon);
                         mark(&mut in_schema, id);
@@ -917,7 +953,7 @@ mod tests {
         }
     }
 
-    fn extract_anchor_state(anchor_attributes: &[Option<&str>]) -> CoreResult<RecordsetCore> {
+    fn anchor_state(anchor_attributes: &[Option<&str>]) -> (SemanticsCore, WorkingState) {
         let sem = semantics_with_cells(anchor_attributes.len());
         let mut ws = WorkingState::new(false);
         ws.reserve(sem.cell_items.len(), sem.ctx_items.len());
@@ -927,7 +963,26 @@ mod tests {
                 ws.set_avp(ItemId::Cell(anchor), attribute);
             }
         }
+        (sem, ws)
+    }
+
+    fn extract_anchor_state(anchor_attributes: &[Option<&str>]) -> CoreResult<RecordsetCore> {
+        let (sem, mut ws) = anchor_state(anchor_attributes);
         extract_recordset(&InterpreterCfg::default(), &mut ws, &sem, None, None)
+    }
+
+    fn assert_recordset_result(
+        rs: &RecordsetCore,
+        expected_schema: &[&str],
+        expected_records: &[&[Option<&str>]],
+    ) {
+        assert_eq!(rs.schema.attributes.iter().map(String::as_str).collect::<Vec<_>>(), expected_schema);
+        let records: Vec<Vec<Option<&str>>> = rs
+            .records()
+            .map(|record| record.iter().map(|value| value.as_deref()).collect())
+            .collect();
+        let expected: Vec<Vec<Option<&str>>> = expected_records.iter().map(|record| record.to_vec()).collect();
+        assert_eq!(records, expected);
     }
 
     fn assert_anchor_result(
@@ -936,13 +991,7 @@ mod tests {
         expected_records: &[&[Option<&str>]],
     ) {
         let rs = extract_anchor_state(anchor_attributes).unwrap();
-        assert_eq!(rs.schema.attributes.iter().map(String::as_str).collect::<Vec<_>>(), expected_schema);
-        let records: Vec<Vec<Option<&str>>> = rs
-            .records()
-            .map(|record| record.iter().map(|value| value.as_deref()).collect())
-            .collect();
-        let expected: Vec<Vec<Option<&str>>> = expected_records.iter().map(|record| record.to_vec()).collect();
-        assert_eq!(records, expected);
+        assert_recordset_result(&rs, expected_schema, expected_records);
     }
 
     #[test]
@@ -997,6 +1046,74 @@ mod tests {
         let rs = extract_anchor_state(&[]).unwrap();
         assert_eq!(rs.schema.attributes, vec!["$a_1"]);
         assert!(rs.is_empty());
+    }
+
+    #[test]
+    fn fresh_anchor_name_skips_multiple_used_attributes() {
+        let (mut sem, mut ws) = anchor_state(&[Some("$a_1"), None]);
+        sem.cell_items.push(CellItem {
+            s: Text::from("$a_2"),
+            tags: Vec::new(),
+            index: 0,
+            row: 0,
+            col: 1,
+            ty: ItemType::Attribute,
+            span: (0, 4),
+        });
+        let rs = extract_recordset(&InterpreterCfg::default(), &mut ws, &sem, None, None).unwrap();
+        assert_recordset_result(
+            &rs,
+            &["$a_1", "$a_3"],
+            &[&[Some("v0"), None], &[None, Some("v1")]],
+        );
+    }
+
+    #[test]
+    fn all_anonymous_anchor_name_avoids_unvisited_context_attribute() {
+        let (mut sem, mut ws) = anchor_state(&[None, None]);
+        sem.ctx_items[0].s = Text::from("$a_1");
+        let rs = extract_recordset(&InterpreterCfg::default(), &mut ws, &sem, None, None).unwrap();
+        assert_recordset_result(&rs, &["$a_2"], &[&[Some("v0")], &[Some("v1")]]);
+    }
+
+    #[test]
+    fn anonymous_position_reuses_fresh_attribute_across_records() {
+        let sem = semantics_with_cells(4);
+        let mut ws = WorkingState::new(false);
+        ws.reserve(sem.cell_items.len(), sem.ctx_items.len());
+        ws.apply_rec(&sem, ItemId::Cell(0), &[ItemId::Cell(2)]).unwrap();
+        ws.set_avp(ItemId::Cell(0), "$a_1");
+        ws.apply_rec(&sem, ItemId::Cell(1), &[ItemId::Cell(3)]).unwrap();
+        let rs = extract_recordset(&InterpreterCfg::default(), &mut ws, &sem, None, None).unwrap();
+        assert_recordset_result(
+            &rs,
+            &["$a_1", "$a_2", "$a_3"],
+            &[
+                &[Some("v0"), None, Some("v2")],
+                &[None, Some("v1"), Some("v3")],
+            ],
+        );
+    }
+
+    #[test]
+    fn empty_anchor_group_skips_occupied_name_without_assignments() {
+        let (mut sem, mut ws) = anchor_state(&[]);
+        sem.ctx_items[0].s = Text::from("$a_1");
+        let rs = extract_recordset(&InterpreterCfg::default(), &mut ws, &sem, None, None).unwrap();
+        assert_eq!(rs.schema.attributes, vec!["$a_2"]);
+        assert!(rs.is_empty());
+    }
+
+    #[test]
+    fn fresh_name_uses_custom_template_with_next_free_index() {
+        let (sem, mut ws) = anchor_state(&[Some("A1"), None]);
+        let cfg = InterpreterCfg { anonymous_attribute_template: "A%i".to_string(), ..Default::default() };
+        let rs = extract_recordset(&cfg, &mut ws, &sem, None, None).unwrap();
+        assert_recordset_result(
+            &rs,
+            &["A1", "A2"],
+            &[&[Some("v0"), None], &[None, Some("v1")]],
+        );
     }
 
     #[test]
