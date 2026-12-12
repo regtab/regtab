@@ -618,6 +618,19 @@ fn construct_schema(
     mark(&mut in_schema, ws.intern_attr(&a1));
     schema_attrs.push(a1);
 
+    if anchors.iter().any(|&anchor| ws.attr_id(ItemId::Cell(anchor)).is_none()) {
+        let anonymous = anonymous_attribute(cfg, 1);
+        let id = ws.intern_attr(&anonymous);
+        for &anchor in anchors {
+            let item = ItemId::Cell(anchor);
+            if ws.attr_id(item).is_none() && ws.val(sem, item).is_some() {
+                ws.set_avp_id(item, id);
+            }
+        }
+        mark(&mut in_schema, id);
+        schema_attrs.push(anonymous);
+    }
+
     visit_schema(cfg.strategy, anchors, ws, |ws, a, rec_idx, pos_idx| {
         let anchor = anchors[a];
         let item = match ws.rec(anchor).and_then(|rs| rs.get(rec_idx)) {
@@ -902,6 +915,88 @@ mod tests {
             actions: Vec::new(),
             action_templates: HashMap::new(),
         }
+    }
+
+    fn extract_anchor_state(anchor_attributes: &[Option<&str>]) -> CoreResult<RecordsetCore> {
+        let sem = semantics_with_cells(anchor_attributes.len());
+        let mut ws = WorkingState::new(false);
+        ws.reserve(sem.cell_items.len(), sem.ctx_items.len());
+        for (anchor, attribute) in anchor_attributes.iter().enumerate() {
+            ws.apply_rec(&sem, ItemId::Cell(anchor), &[]).unwrap();
+            if let Some(attribute) = attribute {
+                ws.set_avp(ItemId::Cell(anchor), attribute);
+            }
+        }
+        extract_recordset(&InterpreterCfg::default(), &mut ws, &sem, None, None)
+    }
+
+    fn assert_anchor_result(
+        anchor_attributes: &[Option<&str>],
+        expected_schema: &[&str],
+        expected_records: &[&[Option<&str>]],
+    ) {
+        let rs = extract_anchor_state(anchor_attributes).unwrap();
+        assert_eq!(rs.schema.attributes.iter().map(String::as_str).collect::<Vec<_>>(), expected_schema);
+        let records: Vec<Vec<Option<&str>>> = rs
+            .records()
+            .map(|record| record.iter().map(|value| value.as_deref()).collect())
+            .collect();
+        let expected: Vec<Vec<Option<&str>>> = expected_records.iter().map(|record| record.to_vec()).collect();
+        assert_eq!(records, expected);
+    }
+
+    #[test]
+    fn mixed_anchor_attributes_form_named_first_union_schema() {
+        assert_anchor_result(
+            &[Some("ND"), None],
+            &["ND", "$a_1"],
+            &[&[Some("v0"), None], &[None, Some("v1")]],
+        );
+        assert_anchor_result(
+            &[None, Some("ND")],
+            &["ND", "$a_1"],
+            &[&[None, Some("v0")], &[Some("v1"), None]],
+        );
+    }
+
+    #[test]
+    fn mixed_anchor_group_uses_one_anonymous_attribute() {
+        assert_anchor_result(
+            &[Some("ND"), None, None],
+            &["ND", "$a_1"],
+            &[
+                &[Some("v0"), None],
+                &[None, Some("v1")],
+                &[None, Some("v2")],
+            ],
+        );
+    }
+
+    #[test]
+    fn homogeneous_anchor_groups_keep_their_schema() {
+        assert_anchor_result(
+            &[Some("ND"), Some("ND")],
+            &["ND"],
+            &[&[Some("v0")], &[Some("v1")]],
+        );
+        assert_anchor_result(
+            &[None, None],
+            &["$a_1"],
+            &[&[Some("v0")], &[Some("v1")]],
+        );
+    }
+
+    #[test]
+    fn different_named_anchor_attributes_are_rejected() {
+        let error = extract_anchor_state(&[Some("ND"), Some("OTHER")]).unwrap_err();
+        assert_eq!(error.text(), "Working state is not recordset-consistent");
+    }
+
+    #[test]
+    fn empty_anchor_group_keeps_fresh_anonymous_schema() {
+        let rs = extract_anchor_state(&[]).unwrap();
+        assert_eq!(rs.schema.attributes, vec!["$a_1"]);
+        assert!(rs.is_empty());
     }
 
     #[test]

@@ -93,6 +93,63 @@ def test_ext_unbound_raises():
         RtlCompiler.compile("[ [EXT('nope') ? VAL] ]")
 
 
+def interpret_anchor_rows(rtl, rows, num_threads=1, missing_value_handler=None):
+    table = make_table(rows)
+    pattern = rtl_compile(rtl)
+    itm = AtpMatcher.match(pattern, table)
+    interpreter = TableInterpreter().with_num_threads(num_threads)
+    if missing_value_handler is not None:
+        interpreter = interpreter.with_missing_value_handler(missing_value_handler)
+    rs = interpreter.interpret(itm)
+    return {
+        "schema": rs.schema.attributes,
+        "records": [record.values() for record in rs.records],
+    }
+
+
+@pytest.mark.parametrize(
+    ("rtl", "rows", "expected_records"),
+    [
+        (
+            "[ [VAL: 'ND'->AVP, ()->REC] ]\n[ [VAL: ()->REC] ]",
+            [["0"], ["8"]],
+            [
+                {"ND": "0", "$a_1": None},
+                {"ND": None, "$a_1": "8"},
+            ],
+        ),
+        (
+            "[ [VAL: ()->REC] ]\n[ [VAL: 'ND'->AVP, ()->REC] ]",
+            [["8"], ["0"]],
+            [
+                {"ND": None, "$a_1": "8"},
+                {"ND": "0", "$a_1": None},
+            ],
+        ),
+    ],
+    ids=["named-first-input", "anonymous-first-input"],
+)
+def test_mixed_anchor_values_use_named_first_union_schema(rtl, rows, expected_records):
+    expected = {"schema": ["ND", "$a_1"], "records": expected_records}
+    assert interpret_anchor_rows(rtl, rows, num_threads=1) == expected
+    assert interpret_anchor_rows(rtl, rows, num_threads=4) == expected
+
+
+def test_mixed_anchor_missing_values_use_handler_without_replacing_values():
+    result = interpret_anchor_rows(
+        "[ [VAL: 'ND'->AVP, ()->REC] ]\n[ [VAL: ()->REC] ]",
+        [["0"], ["8"]],
+        missing_value_handler=lambda attribute: f"<{attribute}>",
+    )
+    assert result == {
+        "schema": ["ND", "$a_1"],
+        "records": [
+            {"ND": "0", "$a_1": "<$a_1>"},
+            {"ND": "<ND>", "$a_1": "8"},
+        ],
+    }
+
+
 def test_missing_value_handler():
     table = make_table([["a", "b"]])
     p = rtl_compile("[ [VAL : SR{1}->REC] [VAL] ]")
