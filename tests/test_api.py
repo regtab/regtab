@@ -52,6 +52,80 @@ def test_syntax_structure():
     assert cell.bg_color == CellColor(1, 2, 3)
 
 
+def test_repeated_match_replaces_structure():
+    table = make_table([["a", "b", "c"]])
+    table.define_subrow(0, 0, 1)
+    table.define_subrow(0, 2, 2)
+    split = rtl_compile("[ { [VAL] } { [VAL] [VAL] } ]")
+
+    assert AtpMatcher.match(split, table) is not None
+    assert AtpMatcher.match(split, table) is not None
+    assert [(s.col_start, s.col_end) for s in table.row(0).subrows()] == [(0, 0), (1, 2)]
+    assert [(table.cell(0, c).subrow.col_start, table.cell(0, c).subrow.col_end) for c in range(3)] == [
+        (0, 0),
+        (1, 2),
+        (1, 2),
+    ]
+
+    full_width = rtl_compile("[ [VAL] [VAL] [VAL] ]")
+    assert AtpMatcher.match(full_width, table) is not None
+    assert [(s.col_start, s.col_end) for s in table.row(0).subrows()] == [(0, 2)]
+
+
+def test_layout_validation_accepts_default_and_incremental_builder():
+    table = make_table([["a", "b", "c"]])
+    table.validate_layout()
+    table.define_subrow(0, 0, 0)
+    with pytest.raises(RuntimeError, match="row 0.*cover 1 columns"):
+        table.validate_layout()
+    table.define_subrow(0, 1, 1)
+    with pytest.raises(RuntimeError, match="row 0.*cover 2 columns"):
+        table.validate_layout()
+    table.define_subrow(0, 2, 2)
+    table.validate_layout()
+
+    pattern = rtl_compile("[ { [VAL] } { [VAL] } { [VAL] } ]")
+    assert AtpMatcher.match(pattern, table) is not None
+    table.validate_layout()
+
+
+def test_layout_validation_rejects_bad_match_inputs_without_mutation():
+    gap = make_table([["a", "b", "c"]])
+    gap.define_subrow(0, 0, 0)
+    gap.define_subrow(0, 2, 2)
+    pattern = rtl_compile("[ [VAL] [VAL] [VAL] ]")
+    with pytest.raises(RuntimeError, match="row 0.*expected 1"):
+        AtpMatcher.match(pattern, gap)
+    assert [(s.col_start, s.col_end) for s in gap.row(0).subrows()] == [(0, 0), (2, 2)]
+
+    overlap = make_table([["a", "b", "c"]])
+    overlap.define_subrow(0, 0, 1)
+    overlap.define_subrow(0, 1, 2)
+    with pytest.raises(RuntimeError, match="row 0.*expected 2"):
+        overlap.validate_layout()
+    with pytest.raises(RuntimeError, match="colStart"):
+        overlap.define_subrow(0, 3, 3)
+
+    valid = make_table([["a", "b", "c"]])
+    valid.define_subrow(0, 0, 0)
+    valid.define_subrow(0, 1, 2)
+    with pytest.raises(RuntimeError, match="row 0"):
+        AtpMatcher.match_many(pattern, [valid, gap])
+    assert [(s.col_start, s.col_end) for s in valid.row(0).subrows()] == [(0, 0), (1, 2)]
+
+
+def test_interpretation_revalidates_manually_changed_layout():
+    table = make_table([["a", "b"]])
+    pattern = rtl_compile("[ [VAL : SR{1}->REC] [VAL] ]")
+    itm = AtpMatcher.match(pattern, table)
+    assert len(TableInterpreter().interpret(itm)) == 1
+
+    table.define_subrow(0, 0, 0)
+    with pytest.raises(RuntimeError, match="row 0.*cover 1 columns"):
+        TableInterpreter().interpret(itm)
+    assert [(s.col_start, s.col_end) for s in table.row(0).subrows()] == [(0, 0)]
+
+
 def test_schema_and_recordset():
     s = Schema(["A", "B"])
     with pytest.raises(Exception):

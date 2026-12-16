@@ -290,6 +290,107 @@ impl SyntaxCore {
         Ok(())
     }
 
+    /// Validates a completed layout without scanning cells.
+    ///
+    /// Runs in `O(|ST| + |SR|)` on completed layouts. Incremental construction
+    /// may temporarily violate these invariants; call this explicitly before
+    /// using such a manually built table.
+    pub fn validate_layout(&self) -> CoreResult<()> {
+        if self.num_rows == 0 {
+            return Err("Invalid layout: num_rows must be positive".into());
+        }
+        if self.num_cols == 0 {
+            return Err("Invalid layout: num_cols must be positive".into());
+        }
+        if self.rows.len() != self.num_rows {
+            return Err(format!(
+                "Invalid layout: {} row records, expected {}",
+                self.rows.len(), self.num_rows
+            )
+            .into());
+        }
+        let expected_cells = self
+            .num_rows
+            .checked_mul(self.num_cols)
+            .ok_or_else(|| format!("Invalid layout: cell count overflows {} x {}", self.num_rows, self.num_cols))?;
+        if self.cells.len() != expected_cells {
+            return Err(format!(
+                "Invalid layout: {} cells, expected {expected_cells}",
+                self.cells.len()
+            )
+            .into());
+        }
+
+        let mut next_row = 0;
+        for (index, subtable) in self.subtables.iter().enumerate() {
+            if subtable.row_end < subtable.row_start {
+                return Err(format!(
+                    "Invalid layout: subtable {index} has empty interval [{}, {}]",
+                    subtable.row_start, subtable.row_end
+                )
+                .into());
+            }
+            if subtable.row_start != next_row {
+                return Err(format!(
+                    "Invalid layout: subtable {index} interval [{}, {}] starts at row {}, expected {next_row}",
+                    subtable.row_start, subtable.row_end, subtable.row_start
+                )
+                .into());
+            }
+            if subtable.row_end >= self.num_rows {
+                return Err(format!(
+                    "Invalid layout: subtable {index} interval [{}, {}] exceeds row count {}",
+                    subtable.row_start, subtable.row_end, self.num_rows
+                )
+                .into());
+            }
+            next_row = subtable.row_end + 1;
+        }
+        if next_row != self.num_rows {
+            return Err(format!(
+                "Invalid layout: subtables cover {next_row} rows, expected {}",
+                self.num_rows
+            )
+            .into());
+        }
+
+        for (row_index, row) in self.rows.iter().enumerate() {
+            let mut next_col = 0;
+            for (subrow_index, subrow) in row.subrows.iter().enumerate() {
+                if subrow.col_end < subrow.col_start {
+                    return Err(format!(
+                        "Invalid layout: row {row_index} subrow {subrow_index} has empty interval [{}, {}]",
+                        subrow.col_start, subrow.col_end
+                    )
+                    .into());
+                }
+                if subrow.col_start != next_col {
+                    return Err(format!(
+                        "Invalid layout: row {row_index} subrow {subrow_index} interval [{}, {}] starts at column {}, expected {next_col}",
+                        subrow.col_start, subrow.col_end, subrow.col_start
+                    )
+                    .into());
+                }
+                if subrow.col_end >= self.num_cols {
+                    return Err(format!(
+                        "Invalid layout: row {row_index} subrow {subrow_index} interval [{}, {}] exceeds column count {}",
+                        subrow.col_start, subrow.col_end, self.num_cols
+                    )
+                    .into());
+                }
+                next_col = subrow.col_end + 1;
+            }
+            if next_col != self.num_cols {
+                return Err(format!(
+                    "Invalid layout: row {row_index} subrows cover {next_col} columns, expected {}",
+                    self.num_cols
+                )
+                .into());
+            }
+        }
+        Ok(())
+    }
+
     /// Index of the subtable that contains the given row.
     pub fn subtable_of_row(&self, row: usize) -> Option<usize> {
         self.subtables
@@ -376,5 +477,87 @@ impl SyntaxCore {
         }
         row_data.subrows.push(SubrowData { col_start, col_end });
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    fn with_subrows(subrows: &[(usize, usize)]) -> SyntaxCore {
+        let mut syntax = SyntaxCore::new(1, 3).unwrap();
+        syntax.rows[0].subrows = subrows
+            .iter()
+            .map(|&(col_start, col_end)| SubrowData { col_start, col_end })
+            .collect();
+        syntax
+    }
+
+    #[test]
+    fn default_and_incrementally_refined_layouts_validate() {
+        let mut syntax = SyntaxCore::new(2, 3).unwrap();
+        syntax.validate_layout().unwrap();
+        syntax.define_subtables(&[0, 1]).unwrap();
+        syntax.validate_layout().unwrap();
+
+        syntax.define_subrow(0, 0, 0).unwrap();
+        let error = syntax.validate_layout().unwrap_err().text();
+        assert!(error.contains("row 0") && error.contains("cover 1 columns"), "{error}");
+        syntax.define_subrow(0, 1, 1).unwrap();
+        syntax.define_subrow(0, 2, 2).unwrap();
+        syntax.validate_layout().unwrap();
+    }
+
+    #[test]
+    fn subrow_gaps_overlaps_bad_bounds_and_empty_rows_are_rejected() {
+        for (subrows, expected) in [
+            (&[(0, 0), (2, 2)][..], "expected 1"),
+            (&[(0, 1), (1, 2)][..], "expected 2"),
+            (&[(0, 3)][..], "exceeds column count 3"),
+            (&[(1, 0)][..], "empty interval [1, 0]"),
+        ] {
+            let syntax = with_subrows(subrows);
+            let error = syntax.validate_layout().unwrap_err().text();
+            assert!(error.contains("row 0") && error.contains(expected), "{error}");
+        }
+
+        let mut syntax = SyntaxCore::new(2, 3).unwrap();
+        syntax.rows[1].subrows.clear();
+        let error = syntax.validate_layout().unwrap_err().text();
+        assert!(error.contains("row 1") && error.contains("cover 0 columns"), "{error}");
+    }
+
+    #[test]
+    fn subtable_gaps_bad_bounds_and_incomplete_coverage_are_rejected() {
+        let mut gap = SyntaxCore::new(3, 1).unwrap();
+        gap.subtables = vec![
+            SubtableData { row_start: 0, row_end: 0 },
+            SubtableData { row_start: 2, row_end: 2 },
+        ];
+        let error = gap.validate_layout().unwrap_err().text();
+        assert!(error.contains("starts at row 2, expected 1"), "{error}");
+
+        let mut out_of_range = SyntaxCore::new(2, 1).unwrap();
+        out_of_range.subtables = vec![SubtableData { row_start: 0, row_end: 2 }];
+        let error = out_of_range.validate_layout().unwrap_err().text();
+        assert!(error.contains("interval [0, 2]") && error.contains("row count 2"), "{error}");
+
+        let mut incomplete = SyntaxCore::new(2, 1).unwrap();
+        incomplete.subtables = vec![SubtableData { row_start: 0, row_end: 0 }];
+        let error = incomplete.validate_layout().unwrap_err().text();
+        assert!(error.contains("cover 1 rows, expected 2"), "{error}");
+    }
+
+    #[test]
+    fn inconsistent_storage_sizes_are_rejected_before_indexing() {
+        let mut missing_row = SyntaxCore::new(2, 2).unwrap();
+        missing_row.rows.pop();
+        let error = missing_row.validate_layout().unwrap_err().text();
+        assert!(error.contains("1 row records, expected 2"), "{error}");
+
+        let mut missing_cell = SyntaxCore::new(2, 2).unwrap();
+        missing_cell.cells.pop();
+        let error = missing_cell.validate_layout().unwrap_err().text();
+        assert!(error.contains("3 cells, expected 4"), "{error}");
     }
 }

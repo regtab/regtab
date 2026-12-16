@@ -332,6 +332,12 @@ impl PyTableSyntax {
             .map_err(core_err)
     }
 
+    /// Validates that subtables and subrows form a complete, ordered,
+    /// non-overlapping layout. Does not scan cells.
+    fn validate_layout(&self) -> PyResult<()> {
+        self.core.validate_layout().map_err(core_err)
+    }
+
     fn __repr__(&self) -> String {
         format!(
             "TableSyntax({}x{})",

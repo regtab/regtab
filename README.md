@@ -265,6 +265,7 @@ table interprets in seconds).
 | Java | Python |
 |---|---|
 | `RtlCompiler.compile(String)` | `RtlCompiler.compile(str)` / `regtab.compile(...)` |
+| `TableSyntax.validateLayout()` | `TableSyntax.validate_layout()` |
 | `AtpMatcher.match(p, s)` → `Optional<InterpretableTable>` | `AtpMatcher.match(p, s)` → `InterpretableTable \| None` |
 | `Quantifier.oneOrMore()` | `Quantifier.one_or_more()` |
 | `new TableInterpreter().withStrategy(s).interpret(itm)` | `TableInterpreter().with_strategy(s).interpret(itm)` |

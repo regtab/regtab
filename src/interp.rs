@@ -185,6 +185,7 @@ fn interpret_entry(
     py_table: Option<&crate::spec::PyTableHandle>,
     profile: Option<&mut InterpretProfile>,
 ) -> CoreResult<Interpretation> {
+    syntax.validate_layout()?;
     if cfg.num_threads == 0 || cfg.jobs_per_thread == 0 {
         return Err("num_threads and jobs_per_thread must be positive".into());
     }

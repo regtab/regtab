@@ -3,7 +3,7 @@
 
 use crate::semantics::{ActionInst, ActionTemplate, CandidateScope, CellItem, CtxItem, ItemId, OpInst, ProviderInst, SemanticsCore};
 use crate::spec::*;
-use crate::syntax::SyntaxCore;
+use crate::syntax::{SubrowData, SubtableData, SyntaxCore};
 use crate::util::{CoreErr, CoreResult, Text, split_literal};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -784,6 +784,7 @@ pub fn syntax_match(
     syntax: &SyntaxCore,
     env: &EvalEnv,
 ) -> CoreResult<Option<SyntaxMatch>> {
+    syntax.validate_layout()?;
     if let FastMatch::Complete(result) = fast_syntax_match(atp, syntax, env)? {
         return Ok(result);
     }
@@ -1109,42 +1110,62 @@ pub fn construct_semantics(
 
 // ---------------------------------------------------------------- AtpMatcher
 
-fn apply_subrow(syntax: &mut SyntaxCore, row: usize, col_start: usize, col_end: usize) -> CoreResult<()> {
-    let current = &syntax.rows[row].subrows;
-    let is_default = col_start == 0
-        && col_end == syntax.num_cols - 1
-        && current.len() == 1
-        && current[0].col_start == 0
-        && current[0].col_end == syntax.num_cols - 1;
-    if !is_default {
-        syntax.define_subrow(row, col_start, col_end)?;
-    }
-    Ok(())
-}
-
 /// `AtpMatcher.applyMatchedStructure`.
 pub fn apply_structure(syntax: &mut SyntaxCore, result: &SyntaxMatch) -> CoreResult<()> {
-    let mut starts: Vec<usize> = result.subtables.iter().map(|&(s, _)| s).collect();
-    starts.sort_unstable();
-    starts.dedup();
-    let has_default_subtable = starts.len() == 1
-        && starts[0] == 0
-        && syntax.subtables.len() == 1
-        && syntax.subtables[0].row_start == 0
-        && syntax.subtables[0].row_end == syntax.num_rows - 1;
-    if !starts.is_empty() && !has_default_subtable {
-        syntax.define_subtables(&starts)?;
+    let mut subtables = result.subtables.clone();
+    subtables.sort_unstable();
+    let mut new_subtables = Vec::with_capacity(subtables.len());
+    let mut next_row = 0;
+    for (row_start, row_end) in subtables {
+        if row_start != next_row || row_end < row_start || row_end >= syntax.num_rows {
+            return Err(format!(
+                "Invalid matched subtable [{row_start}, {row_end}], expected start {next_row}"
+            )
+            .into());
+        }
+        next_row = row_end + 1;
+        new_subtables.push(SubtableData { row_start, row_end });
     }
-    if result.subrows.is_sorted_by(|a, b| (a.0, a.1) <= (b.0, b.1)) {
-        for &(row, col_start, col_end) in &result.subrows {
-            apply_subrow(syntax, row, col_start, col_end)?;
+    if next_row != syntax.num_rows {
+        return Err(format!(
+            "Matched subtables cover {next_row} of {} rows",
+            syntax.num_rows
+        )
+        .into());
+    }
+
+    let mut subrows = result.subrows.clone();
+    subrows.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+    let mut new_subrows: Vec<Vec<SubrowData>> = vec![Vec::new(); syntax.num_rows];
+    let mut next_cols = vec![0; syntax.num_rows];
+    for (row, col_start, col_end) in subrows {
+        if row >= syntax.num_rows
+            || col_start != next_cols[row]
+            || col_end < col_start
+            || col_end >= syntax.num_cols
+        {
+            return Err(format!(
+                "Invalid matched subrow ({row}, {col_start}, {col_end})"
+            )
+            .into());
         }
-    } else {
-        let mut subrows = result.subrows.clone();
-        subrows.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
-        for (row, col_start, col_end) in subrows {
-            apply_subrow(syntax, row, col_start, col_end)?;
-        }
+        next_cols[row] = col_end + 1;
+        new_subrows[row].push(SubrowData { col_start, col_end });
+    }
+    if let Some(row) = next_cols
+        .iter()
+        .position(|&next_col| next_col != syntax.num_cols)
+    {
+        return Err(format!(
+            "Matched subrows cover {} of {} columns in row {row}",
+            next_cols[row], syntax.num_cols
+        )
+        .into());
+    }
+
+    syntax.subtables = new_subtables;
+    for (row, subrows) in syntax.rows.iter_mut().zip(new_subrows) {
+        row.subrows = subrows;
     }
     Ok(())
 }
@@ -1160,6 +1181,7 @@ pub(crate) fn match_atp_with<T>(
     py_table: Option<&PyTableHandle>,
     mut accept: impl FnMut(SemanticsCore, &SyntaxCore, &SyntaxMatch) -> CoreResult<Option<T>>,
 ) -> CoreResult<Option<T>> {
+    syntax.validate_layout()?;
     let mut skip_first = false;
     let fast_selected = {
         let env = EvalEnv { syntax, py_table };
@@ -1789,7 +1811,7 @@ mod structure_tests {
     use super::*;
 
     #[test]
-    fn apply_structure_skips_only_an_existing_default_subrow() {
+    fn apply_structure_replaces_existing_non_default_subrows() {
         let mut syntax = SyntaxCore::new(2, 3).unwrap();
         syntax.define_subtables(&[0, 1]).unwrap();
         syntax.define_subrow(0, 0, 1).unwrap();
@@ -1802,11 +1824,102 @@ mod structure_tests {
         apply_structure(&mut syntax, &result).unwrap();
         assert_eq!(syntax.subtables.len(), 1);
         assert_eq!((syntax.subtables[0].row_start, syntax.subtables[0].row_end), (0, 1));
-        assert_eq!(syntax.rows[0].subrows.len(), 3);
-        let last = syntax.rows[0].subrows.last().unwrap();
-        assert_eq!((last.col_start, last.col_end), (0, 2));
-        assert_eq!(syntax.rows[1].subrows.len(), 1);
-        assert_eq!((syntax.rows[1].subrows[0].col_start, syntax.rows[1].subrows[0].col_end), (0, 2));
+        for row in &syntax.rows {
+            assert_eq!(row.subrows.len(), 1);
+            assert_eq!((row.subrows[0].col_start, row.subrows[0].col_end), (0, 2));
+        }
+    }
+
+    #[test]
+    fn repeated_match_replaces_the_previous_complete_partition() {
+        use crate::rtl::{compile, BindingsCore};
+
+        let mut syntax = SyntaxCore::new(1, 3).unwrap();
+        syntax.define_subrow(0, 0, 1).unwrap();
+        syntax.define_subrow(0, 2, 2).unwrap();
+        let split = compile(
+            "[ { [VAL] } { [VAL] [VAL] } ]",
+            &BindingsCore::default(),
+        )
+        .unwrap();
+        assert!(match_atp(&split, &mut syntax, Vec::new()).unwrap().is_some());
+        assert!(match_atp(&split, &mut syntax, Vec::new()).unwrap().is_some());
+        let actual: Vec<_> = syntax.rows[0]
+            .subrows
+            .iter()
+            .map(|subrow| (subrow.col_start, subrow.col_end))
+            .collect();
+        assert_eq!(actual, vec![(0, 0), (1, 2)]);
+        for col in 0..syntax.num_cols {
+            let subrow = syntax.subrow_of(0, col).unwrap();
+            let expected = if col == 0 { 0 } else { 1 };
+            assert_eq!(subrow, expected);
+        }
+
+        let full_width = compile("[ [VAL] [VAL] [VAL] ]", &BindingsCore::default()).unwrap();
+        assert!(match_atp(&full_width, &mut syntax, Vec::new()).unwrap().is_some());
+        assert_eq!(syntax.rows[0].subrows.len(), 1);
+        assert_eq!((syntax.rows[0].subrows[0].col_start, syntax.rows[0].subrows[0].col_end), (0, 2));
+    }
+
+    #[test]
+    fn rejected_candidates_and_failed_search_preserve_the_input_structure() {
+        use crate::rtl::{compile, BindingsCore};
+
+        let mut syntax = SyntaxCore::new(1, 3).unwrap();
+        syntax.define_subrow(0, 0, 1).unwrap();
+        syntax.define_subrow(0, 2, 2).unwrap();
+        let full_width = compile("[ [VAL] [VAL] [VAL] ]", &BindingsCore::default()).unwrap();
+        let rejected = match_atp_with(
+            &full_width,
+            &mut syntax,
+            Vec::new(),
+            None,
+            |_, _, _| Ok(None::<()>),
+        )
+        .unwrap();
+        assert!(rejected.is_none());
+        let actual: Vec<_> = syntax.rows[0]
+            .subrows
+            .iter()
+            .map(|subrow| (subrow.col_start, subrow.col_end))
+            .collect();
+        assert_eq!(actual, vec![(0, 1), (2, 2)]);
+
+        let failed = compile("[ { [VAL] } { [VAL] } ]", &BindingsCore::default()).unwrap();
+        assert!(match_atp(&failed, &mut syntax, Vec::new()).unwrap().is_none());
+        let actual: Vec<_> = syntax.rows[0]
+            .subrows
+            .iter()
+            .map(|subrow| (subrow.col_start, subrow.col_end))
+            .collect();
+        assert_eq!(actual, vec![(0, 1), (2, 2)]);
+    }
+
+    #[test]
+    fn invalid_candidate_leaves_the_previous_structure_untouched() {
+        for invalid_subrows in [
+            vec![(0, 0, 0), (0, 2, 2)],
+            vec![(0, 0, 1), (0, 1, 2)],
+            vec![(0, 0, 1)],
+        ] {
+            let mut syntax = SyntaxCore::new(1, 3).unwrap();
+            syntax.define_subrow(0, 0, 0).unwrap();
+            syntax.define_subrow(0, 1, 2).unwrap();
+            let result = SyntaxMatch {
+                pairs: Vec::new(),
+                subtables: vec![(0, 0)],
+                subrows: invalid_subrows,
+            };
+            assert!(apply_structure(&mut syntax, &result).is_err());
+            let actual: Vec<_> = syntax.rows[0]
+                .subrows
+                .iter()
+                .map(|subrow| (subrow.col_start, subrow.col_end))
+                .collect();
+            assert_eq!(actual, vec![(0, 0), (1, 2)]);
+            assert_eq!(syntax.subtables.len(), 1);
+        }
     }
 
     #[test]
@@ -1824,6 +1937,41 @@ mod structure_tests {
             .map(|subrow| (subrow.col_start, subrow.col_end))
             .collect();
         assert_eq!(actual, vec![(0, 0), (1, 1)]);
+    }
+
+    #[test]
+    fn public_matching_and_interpretation_reject_incomplete_layouts() {
+        use crate::interp::{interpret, InterpreterCfg};
+        use crate::rtl::{compile, BindingsCore};
+
+        let mut invalid = SyntaxCore::new(1, 3).unwrap();
+        invalid.define_subrow(0, 0, 0).unwrap();
+        invalid.define_subrow(0, 2, 2).unwrap();
+        let pattern = compile("[ [VAL] [VAL] [VAL] ]", &BindingsCore::default()).unwrap();
+        let error = match_atp(&pattern, &mut invalid, Vec::new()).err().unwrap().text();
+        assert!(error.contains("row 0") && error.contains("expected 1"), "{error}");
+        let actual: Vec<_> = invalid.rows[0]
+            .subrows
+            .iter()
+            .map(|subrow| (subrow.col_start, subrow.col_end))
+            .collect();
+        assert_eq!(actual, vec![(0, 0), (2, 2)]);
+        let env = EvalEnv { syntax: &invalid, py_table: None };
+        assert!(syntax_match(&pattern, &invalid, &env).is_err());
+
+        let mut interpreted = SyntaxCore::new(1, 2).unwrap();
+        let valid_pattern = compile("[ [VAL] [VAL] ]", &BindingsCore::default()).unwrap();
+        let sem = match_atp(&valid_pattern, &mut interpreted, Vec::new())
+            .unwrap()
+            .unwrap();
+        interpreted.define_subrow(0, 0, 0).unwrap();
+        let error = interpret(&InterpreterCfg::default(), &interpreted, &sem, None)
+            .err()
+            .unwrap()
+            .text();
+        assert!(error.contains("row 0") && error.contains("cover 1 columns"), "{error}");
+        assert_eq!(interpreted.rows[0].subrows.len(), 1);
+        assert_eq!((interpreted.rows[0].subrows[0].col_start, interpreted.rows[0].subrows[0].col_end), (0, 0));
     }
 
     #[test]
