@@ -345,3 +345,12 @@ def test_quantifier_small_n():
     except RtlCompileError as e:
         err = e
     assert err is not None and (err.line, err.col) == (1, 8)  # the INT token, as in Java
+
+
+def test_context_literal_rec_allowed_concat_join_rejected():
+    RtlCompiler.compile("[ [VAL : 'fixed'->REC] ]")
+    for operation in ("CONCAT", "JOIN"):
+        with pytest.raises(RtlCompileError, match="does not allow context literals"):
+            RtlCompiler.compile(f"[ [VAL : 'fixed'->{operation}] ]")
+    RtlCompiler.compile("[ [VAL : CL->CONCAT] ]")
+    RtlCompiler.compile("[ [VAL : CL->JOIN] ]")

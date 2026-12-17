@@ -820,7 +820,7 @@ class _CtxAvp:
 
 
 def lit(text: str) -> _Ctx:
-    """Context literal (RTL ``'EUR'``): VALUE under REC/CONCAT/JOIN, ATTRIBUTE otherwise."""
+    """Context literal (RTL ``'EUR'``): VALUE under REC, ATTRIBUTE otherwise; CONCAT/JOIN reject context literals."""
     return _Ctx(text)
 
 
