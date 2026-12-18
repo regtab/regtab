@@ -212,3 +212,47 @@ def test_non_string_actions_on_attribute_anchor_remain_noop():
         )
         assert rs.schema.attributes == ["$a_1"]
         assert rs[0]["$a_1"] == "42"
+
+
+def split_input():
+    from regtab import Recordset, Schema
+
+    return Recordset(
+        Schema(["X", "Y"]),
+        [
+            {"X": "a/b", "Y": "p"},
+            {"X": "c", "Y": "q/r/s"},
+            {"X": None, "Y": None},
+            {"X": "", "Y": "t"},
+        ],
+    )
+
+
+def test_delimited_field_split_semantics():
+    from regtab import DelimitedFieldSplit
+
+    rs = DelimitedFieldSplit("/").apply(split_input())
+    assert rs.schema.attributes == ["$a_1", "$a_2", "$a_3", "$a_4", "$a_5"]
+    assert [[record[a] for a in rs.schema.attributes] for record in rs.records] == [
+        ["a", "b", "p", "", ""],
+        ["c", "", "q", "r", "s"],
+        ["", "", "", "", ""],
+        ["", "", "t", "", ""],
+    ]
+
+
+def test_delimited_field_split_selection_and_noop():
+    from regtab import DelimitedFieldSplit, Recordset, Schema
+
+    rs = DelimitedFieldSplit("/", only_attributes={"X"}).apply(split_input())
+    assert rs.schema.attributes == ["$a_1", "$a_2", "$a_3"]
+    assert [[record[a] for a in rs.schema.attributes] for record in rs.records] == [
+        ["a", "b", "p"],
+        ["c", "", "q/r/s"],
+        ["", "", ""],
+        ["", "", "t"],
+    ]
+
+    unchanged = Recordset(Schema(["X"]), [{"X": None}])
+    out = DelimitedFieldSplit("/").apply(unchanged)
+    assert out.schema.attributes == ["X"] and out[0]["X"] is None
