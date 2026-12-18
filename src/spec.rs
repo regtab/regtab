@@ -951,6 +951,29 @@ pub struct TablePattern {
     pub transformations: Vec<Transformation>,
 }
 
+fn validate_aux_actions(cs: &ContentSpec) -> CoreResult<()> {
+    fn check_atomic(atomic: &AtomicSpec) -> CoreResult<()> {
+        if atomic.idd == Idd::Aux && atomic.actions.iter().any(|a| !a.inherited) {
+            return Err("AUX does not allow local action specifications".into());
+        }
+        Ok(())
+    }
+    match cs {
+        ContentSpec::Atomic(a) => check_atomic(a),
+        ContentSpec::Delimited(d) => check_atomic(&d.atom),
+        ContentSpec::Compound(c) => {
+            for segment in &c.segments {
+                validate_aux_actions(&segment.spec)?;
+            }
+            Ok(())
+        }
+        ContentSpec::Conditional(c) => {
+            validate_aux_actions(&c.positive)?;
+            validate_aux_actions(&c.negative)
+        }
+    }
+}
+
 impl TablePattern {
     pub fn new(
         condition: Option<CellPredicate>,
@@ -959,6 +982,17 @@ impl TablePattern {
     ) -> CoreResult<Self> {
         if subtable_patterns.is_empty() {
             return Err("At least one subtable pattern is required".into());
+        }
+        for subtable in &subtable_patterns {
+            for row in &subtable.row_patterns {
+                for subrow in &row.subrow_patterns {
+                    for cell in &subrow.cell_patterns {
+                        if let Some(cs) = &cell.content_spec {
+                            validate_aux_actions(cs)?;
+                        }
+                    }
+                }
+            }
         }
         Ok(TablePattern { condition, subtable_patterns, transformations })
     }

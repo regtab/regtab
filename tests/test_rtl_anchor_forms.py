@@ -3,8 +3,11 @@ atomic content specification and inline REC(n) inside a delimited one request th
 same transformation, and it moves the anchor *attribute* -- name together with its
 values (port of jRegTab's RtlAnchorPositionFormsTest)."""
 
+import pytest
+
 from regtab import (
     AtpMatcher,
+    RtlCompileError,
     RtlCompiler,
     SchemaConstructionStrategy,
     TableInterpreter,
@@ -95,3 +98,35 @@ def test_inline_rec_inside_delimited_specification():
     assert values(rs, 0) == ["20.05", "AU", "0"]
     assert values(rs, 1) == ["20.05", " C1.1", "0"]
     assert values(rs, 2) == ["11.06", "A2.1", "1"]
+
+
+def test_aux_local_actions_rejected():
+    for action in ("()->REC", "ST->FILL"):
+        with pytest.raises(RtlCompileError, match="AUX does not allow local action specifications"):
+            RtlCompiler.compile(f"[ [AUX: {action}] ]")
+
+
+def test_aux_local_action_rejected_by_public_api():
+    from regtab import (
+        ActionSpec,
+        AtomicContentSpec,
+        CellPattern,
+        RowPattern,
+        SubtablePattern,
+        TablePattern,
+    )
+
+    with pytest.raises(RuntimeError, match="AUX does not allow local action specifications"):
+        TablePattern.of(
+            SubtablePattern.of(
+                RowPattern.of(CellPattern.of(AtomicContentSpec.aux(ActionSpec.rec())))
+            )
+        )
+
+
+def test_aux_inherited_actions_are_skipped():
+    pattern = RtlCompiler.compile("[ 'X'->AVP [AUX] ]")
+    itm = AtpMatcher.match(pattern, TableSyntax.from_rows([["aux"]]))
+    assert itm is not None
+    assert itm.semantics.action_count() == 0
+    assert len(TableInterpreter().interpret(itm)) == 0

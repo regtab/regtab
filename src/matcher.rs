@@ -857,6 +857,12 @@ fn process_atomic(
         span: (span.0 as u32, span.1 as u32),
     });
     for action_spec in &atomic.actions {
+        if ty == ItemType::Auxiliary {
+            if action_spec.inherited {
+                continue;
+            }
+            return Err(SemErr::Other("AUX does not allow local action specifications".into()));
+        }
         let action = instantiate_action(ItemId::Cell(item_id), action_spec, sem)?;
         sem.actions.push(action);
     }
