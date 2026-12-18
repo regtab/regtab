@@ -46,15 +46,18 @@ def make_table(rows):
     return t
 
 
-def run(rtl, rows):
-    pattern = RtlCompiler.compile(rtl)
+def run_pattern(pattern, rows):
     itm = AtpMatcher.match(pattern, make_table(rows))
-    assert itm is not None, f"pattern did not match:\n{rtl}"
+    assert itm is not None, f"pattern did not match:\n{pattern}"
     return pattern.transform(
         TableInterpreter()
         .with_strategy(SchemaConstructionStrategy.RECORD_FIRST)
         .interpret(itm)
     )
+
+
+def run(rtl, rows):
+    return run_pattern(RtlCompiler.compile(rtl), rows)
 
 
 def values(rs, record):
@@ -130,3 +133,82 @@ def test_aux_inherited_actions_are_skipped():
     assert itm is not None
     assert itm.semantics.action_count() == 0
     assert len(TableInterpreter().interpret(itm)) == 0
+
+
+def test_attribute_anchor_accepts_context_attribute_for_string_ops():
+    cases = [
+        ("'X'->FILL", "X"),
+        ("'Pre'->PREFIX(', ')", "Pre, OLD"),
+        ("'Post'->SUFFIX(', ')", "OLD, Post"),
+    ]
+    for action, expected_attribute in cases:
+        rs = run(
+            f"[ [ATTR: {action}] [VAL: SR->AVP, ()->REC] ]",
+            [["OLD", "42"]],
+        )
+        assert rs.schema.attributes == [expected_attribute]
+        assert rs[0][expected_attribute] == "42"
+
+
+def test_attribute_anchor_accepts_value_providers_for_string_ops():
+    from regtab import (
+        ActionSpec,
+        AtomicContentSpec,
+        CellPattern,
+        ItemFilterConditionSpec,
+        ProviderSpec,
+        RowPattern,
+        SubtablePattern,
+        TablePattern,
+    )
+
+    all_items = ItemFilterConditionSpec.custom("all", lambda _anchor, _candidate: True)
+    for provider in (ProviderSpec.ctx_val("X"), ProviderSpec.val(all_items)):
+        pattern = TablePattern.of(
+            SubtablePattern.of(
+                RowPattern.of(
+                    CellPattern.of(AtomicContentSpec.attr(ActionSpec.fill("", provider))),
+                    CellPattern.of(AtomicContentSpec.val()),
+                    CellPattern.of(
+                        AtomicContentSpec.val(
+                            ActionSpec.avp(ProviderSpec.attr(all_items)),
+                            ActionSpec.rec(),
+                        )
+                    ),
+                )
+            )
+        )
+        rs = run_pattern(pattern, [["OLD", "X", "42"]])
+        assert rs.schema.attributes == ["X"]
+        assert rs[0]["X"] == "42"
+
+
+def test_avp_rejects_multiple_context_attributes_but_fill_accepts_them():
+    with pytest.raises(RtlCompileError, match="at most one context attribute provider"):
+        RtlCompiler.compile("[ [VAL: ('A','B')->AVP] ]")
+
+    rs = run(
+        "[ [ATTR: ('A','B')->FILL(', ')] [VAL: SR->AVP, ()->REC] ]",
+        [["OLD", "42"]],
+    )
+    assert rs.schema.attributes == ["A, B"]
+    assert rs[0]["A, B"] == "42"
+
+
+def test_inherited_string_action_applies_to_attribute_anchor():
+    rs = run(
+        "[ {'X'->FILL [ATTR]} [VAL: ROW->AVP, ()->REC] ]",
+        [["OLD", "42"]],
+    )
+    assert rs.schema.attributes == ["X"]
+    assert rs[0]["X"] == "42"
+
+
+def test_non_string_actions_on_attribute_anchor_remain_noop():
+    for action in ("COL->AVP", "COL->REC", "COL->CONCAT", "COL->JOIN"):
+        rs = run(
+            f"[ [ATTR: {action}] ]\n[ [VAL: ()->REC] ]",
+            [["OLD"], ["42"]],
+        )
+        assert rs.schema.attributes == ["$a_1"]
+        assert rs[0]["$a_1"] == "42"

@@ -882,7 +882,9 @@ impl ProviderInst {
                 let anch = &sem.cell_items[anchor_idx];
                 let compatible = match kind {
                     CellKind::Unrestricted => true,
-                    CellKind::Val | CellKind::Attr => anch.ty == ItemType::Value,
+                    CellKind::Val | CellKind::Attr => {
+                        anch.ty == ItemType::Value || anch.ty == ItemType::Attribute
+                    }
                     CellKind::Aux => {
                         anch.ty == ItemType::Value || anch.ty == ItemType::Attribute
                     }
@@ -892,7 +894,7 @@ impl ProviderInst {
                         return Ok(());
                     }
                     return Err(format!(
-                        "Υ_tbl^val and Υ_tbl^attr require a value-associated anchor, got: {:?}",
+                        "Υ_tbl providers require a value- or attribute-associated anchor, got: {:?}",
                         anch.ty
                     )
                     .into());
@@ -968,9 +970,11 @@ impl ProviderInst {
                 if !items.iter().all(|&i| sem.ctx_items[i].ty == ItemType::Value) {
                     return Err("Υ_ctx^val requires context value items only".into());
                 }
-                let ok = matches!(anchor, ItemId::Cell(i) if sem.cell_items[i].ty == ItemType::Value);
+                let ok = matches!(anchor, ItemId::Cell(i)
+                    if sem.cell_items[i].ty == ItemType::Value
+                        || sem.cell_items[i].ty == ItemType::Attribute);
                 if !ok {
-                    return Err("Υ_ctx^val requires a table value anchor".into());
+                    return Err("Υ_ctx^val requires a table value or table attribute anchor".into());
                 }
             }
             CtxKind::Attr => {
@@ -978,12 +982,15 @@ impl ProviderInst {
                     return Err("Υ_ctx^attr requires exactly one attribute context item".into());
                 }
                 let ok = match anchor {
-                    ItemId::Cell(i) => sem.cell_items[i].ty == ItemType::Value,
+                    ItemId::Cell(i) => {
+                        sem.cell_items[i].ty == ItemType::Value
+                            || sem.cell_items[i].ty == ItemType::Attribute
+                    }
                     ItemId::Ctx(i) => sem.ctx_items[i].ty == ItemType::Value,
                 };
                 if !ok {
                     return Err(
-                        "Υ_ctx^attr requires anchor ∈ I_tbl^val ∪ I_ctx^val".into()
+                        "Υ_ctx^attr requires anchor ∈ I_tbl^val ∪ I_tbl^attr ∪ I_ctx^val".into()
                     );
                 }
             }
@@ -2471,7 +2478,9 @@ mod tests {
                                 let anch = &sem.cell_items[anchor_idx];
                                 let compatible = match kind {
                                     CellKind::Unrestricted => true,
-                                    CellKind::Val | CellKind::Attr => anch.ty == ItemType::Value,
+                                    CellKind::Val | CellKind::Attr => {
+                        anch.ty == ItemType::Value || anch.ty == ItemType::Attribute
+                    }
                                     CellKind::Aux => anch.ty != ItemType::Auxiliary,
                                 };
                                 if !compatible {

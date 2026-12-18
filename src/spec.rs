@@ -772,6 +772,15 @@ impl ActionSpec {
                 }
             }
         }
+        if operation_type == OperationType::Avp {
+            let context_attributes = providers.iter().filter(|p| p.context_literal.is_some()).count();
+            if context_attributes > 1 {
+                return Err(format!(
+                    "AVP action allows at most one context attribute provider, got: {context_attributes}"
+                )
+                .into());
+            }
+        }
         Ok(ActionSpec {
             operation_type,
             delimiter,

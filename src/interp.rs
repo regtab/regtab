@@ -10,7 +10,7 @@
 
 use crate::recordset::{RecordsetCore, Schema};
 use crate::semantics::{ActionInst, Diagnostic, ItemId, ItemIndex, OpInst, SemanticsCore, WorkingState};
-use crate::spec::{EvalEnv, PyFunc, Transformation};
+use crate::spec::{EvalEnv, ItemType, PyFunc, Transformation};
 use crate::syntax::SyntaxCore;
 use crate::util::{CoreResult, Text};
 use std::collections::{HashMap, HashSet};
@@ -279,6 +279,16 @@ fn apply_sequential_chunk(
     let detailed = profile.as_ref().is_some_and(|p| p.detailed);
     for &i in group {
         let action = &sem.actions[i as usize];
+        let is_string_op = matches!(action.op(), OpInst::Fill(_) | OpInst::Prefix(_) | OpInst::Suffix(_));
+        if !is_string_op {
+            let value_anchor = match action.anchor() {
+                ItemId::Cell(index) => sem.cell_items[index].ty == ItemType::Value,
+                ItemId::Ctx(index) => sem.ctx_items[index].ty == ItemType::Value,
+            };
+            if !value_anchor {
+                continue;
+            }
+        }
         if detailed {
             let p = profile.as_deref_mut().unwrap();
             let mut clock = std::time::Instant::now();
