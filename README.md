@@ -16,12 +16,11 @@ and interprets the match into a relational **recordset**:
 TableSyntax → RtlCompiler/TablePattern → AtpMatcher → TableInterpreter → Recordset
 ```
 
-**RegTab 0.7.13** expands provider anchors for `FILL`, `PREFIX`, and `SUFFIX`:
-value- and attribute-associated providers now accept both `VAL` and `ATTR`
-anchors, while `AVP` retains its restrictions. Local actions on `AUX` items are
-rejected during pattern construction, and inherited incompatible actions are
-skipped. RegTab also validates complete, ordered, non-overlapping table layouts
-before matching and interpretation.
+**RegTab 0.7.14** resolves record attributes by occurrence and preserves
+explicit subrows and compact subrow canonical forms during RTL round-trips.
+RegTab also expands provider anchors for `FILL`, `PREFIX`, and `SUFFIX` and
+validates complete, ordered, non-overlapping table layouts before matching and
+interpretation.
 The matching engine provides complete hierarchical ATP backtracking and retry
 after soft semantic failures. A conservative fast path and snapshot-based
 rollback keep ordinary matching close to 0.7.4 performance, with reduced
@@ -246,7 +245,7 @@ introduced here first and then ported to jRegTab. RTL language changes follow
 the same process: they are developed in RegTab first, then ported to jRegTab
 together with the corresponding grammar and conformance updates.
 
-RegTab 0.7.13 is API-compatible with jRegTab 0.7.1 and uses the shared test
+RegTab 0.7.14 is API-compatible with jRegTab 0.7.1 and uses the shared test
 corpus. The embedded RTL DSL `regtab.dsl` is a port of jRegTab's
 `ru.icc.regtab.dsl` (added upstream in jRegTab 0.3.0).
 
