@@ -89,18 +89,20 @@ fn serialize_row(rp: &RowPattern) -> CoreResult<String> {
         sb.push_str(&c.to_rtl()?);
         sb.push_str("? ");
     }
-    let allow_implicit = rp.subrow_patterns.len() == 1;
+    let mut allow_implicit = true;
     for sr in &rp.subrow_patterns {
-        sb.push_str(&serialize_subrow(sr, allow_implicit)?);
+        let implicit = allow_implicit && sr.condition.is_none() && sr.quantifier.kind == QKind::One;
+        sb.push_str(&serialize_subrow(sr, implicit)?);
         sb.push(' ');
+        allow_implicit = !implicit;
     }
     sb.push(']');
     sb.push_str(&serialize_quantifier(&rp.quantifier));
     Ok(sb)
 }
 
-fn serialize_subrow(sr: &SubrowPattern, allow_implicit: bool) -> CoreResult<String> {
-    if allow_implicit && sr.condition.is_none() && sr.quantifier.kind == QKind::One {
+fn serialize_subrow(sr: &SubrowPattern, implicit: bool) -> CoreResult<String> {
+    if implicit {
         let parts: CoreResult<Vec<String>> =
             sr.cell_patterns.iter().map(|c| serialize_cell(c)).collect();
         return Ok(parts?.join(" "));

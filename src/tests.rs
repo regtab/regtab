@@ -53,6 +53,11 @@ fn explicit_subrow_structure_survives_serialization() {
 
     let implicit = compile("[ [VAL] [VAL] ]", &bindings).unwrap();
     assert!(!serialize(&implicit).unwrap().contains("{ "));
+
+    let three = compile("[ { [VAL] } { [VAL] } { [VAL] } ]", &bindings).unwrap();
+    let serialized = serialize(&three).unwrap();
+    assert_eq!(serialized, "[ [ VAL ] { [ VAL ] } [ VAL ] ]");
+    assert_eq!(compile(&serialized, &bindings).unwrap(), three);
 }
 
 #[test]

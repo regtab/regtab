@@ -49,3 +49,12 @@ def test_conditioned_quantified_subrow_round_trip():
     reparsed = RtlCompiler.compile(AtpToRtlSerializer.serialize(original))
 
     assert reparsed == original
+
+
+def test_default_subrow_run_uses_compact_boundaries():
+    original = RtlCompiler.compile("[ { [VAL] } { [VAL] } { [VAL] } ]")
+
+    serialized = AtpToRtlSerializer.serialize(original)
+
+    assert serialized == "[ [ VAL ] { [ VAL ] } [ VAL ] ]"
+    assert RtlCompiler.compile(serialized) == original
