@@ -13,7 +13,8 @@ use crate::semantics::{ActionInst, Diagnostic, ItemId, ItemIndex, OpInst, Semant
 use crate::spec::{EvalEnv, ItemType, PyFunc, Transformation};
 use crate::syntax::SyntaxCore;
 use crate::util::{CoreResult, Text};
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::HashSet;
 
 #[cfg_attr(feature = "python", pyo3::pyclass(eq, eq_int, name = "SchemaConstructionStrategy", rename_all = "SCREAMING_SNAKE_CASE"))]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -567,12 +568,12 @@ fn extract_recordset(
         profile.as_deref_mut().unwrap().record_preparation = clock.elapsed().as_secs_f64();
         clock = std::time::Instant::now();
     }
-    let schema = construct_schema(cfg, ws, sem, &anchors)?;
+    let plan = construct_extraction_plan(cfg, ws, sem, &anchors)?;
     if detailed {
         profile.as_deref_mut().unwrap().schema = clock.elapsed().as_secs_f64();
         clock = std::time::Instant::now();
     }
-    let rs = generate_records(cfg, ws, sem, &anchors, schema, executor, profile.as_deref_mut())?;
+    let rs = generate_records(cfg, ws, sem, &anchors, plan, executor, profile.as_deref_mut())?;
     if detailed {
         profile.as_mut().unwrap().record_generation = clock.elapsed().as_secs_f64();
     }
@@ -581,9 +582,9 @@ fn extract_recordset(
 
 /// Visits the `(anchor, record, position)` triples of schema construction
 /// (port of `SchemaConstructionStrategy.buildVisitOrder`): the records of an
-/// anchor are always visited in their sequence order. The visitor may name
-/// items (which does not change the records), so the working state is
-/// re-borrowed for every triple instead of materializing them.
+/// anchor are always visited in their sequence order. The visitor may intern
+/// fresh attributes (which does not change the records), so the working state
+/// is re-borrowed for every triple instead of materializing them.
 fn visit_schema(
     strategy: SchemaStrategy,
     anchors: &[usize],
@@ -622,62 +623,69 @@ fn visit_schema(
     }
 }
 
-fn construct_schema(
+struct ExtractionPlan {
+    schema: Schema,
+    occurrences: OccurrenceAssociations,
+}
+
+struct OccurrenceAssociations {
+    named: FxHashMap<u32, usize>,
+    anonymous_positions: FxHashMap<usize, usize>,
+    anchors: Vec<usize>,
+}
+
+impl OccurrenceAssociations {
+    #[inline]
+    fn index(&self, ws: &WorkingState, anchor: usize, position: usize, item: ItemId) -> usize {
+        if position == 0 {
+            return self.anchors[anchor];
+        }
+        match ws.attr_id(item) {
+            Some(id) => self.named[&id],
+            None => self.anonymous_positions[&position],
+        }
+    }
+}
+
+fn construct_extraction_plan(
     cfg: &InterpreterCfg,
     ws: &mut WorkingState,
     sem: &SemanticsCore,
     anchors: &[usize],
-) -> CoreResult<Schema> {
+) -> CoreResult<ExtractionPlan> {
     let mut attributes = collect_attribute_domain(ws, sem);
     let mut schema_attrs: Vec<String> = Vec::new();
-    // Anonymous attribute (by position) → its interned id.
-    let mut anon_map: HashMap<usize, u32> = HashMap::new();
-    // Attributes already in the schema, by interned id.
-    let mut in_schema: Vec<bool> = Vec::new();
-    fn mark(in_schema: &mut Vec<bool>, id: u32) {
-        let i = id as usize;
-        if i >= in_schema.len() {
-            in_schema.resize(i + 1, false);
-        }
-        in_schema[i] = true;
-    }
-    fn marked(in_schema: &[bool], id: u32) -> bool {
-        in_schema.get(id as usize).copied().unwrap_or(false)
-    }
+    let mut in_schema: FxHashSet<u32> = FxHashSet::default();
+    let mut named = FxHashMap::default();
+    let mut anonymous_positions = FxHashMap::default();
 
-    let mut a1: Option<String> = None;
-    for &anchor in anchors {
-        if let Some(a) = ws.assoc(ItemId::Cell(anchor)) {
-            a1 = Some(a.to_string());
-            break;
-        }
-    }
-    let a1 = match a1 {
-        Some(a) => a,
-        None => {
-            let (a1, id) = fresh_anonymous_attribute(cfg, ws, &mut attributes, 1);
-            for &anchor in anchors {
-                if ws.val(sem, ItemId::Cell(anchor)).is_some() {
-                    ws.set_avp_id(ItemId::Cell(anchor), id);
-                }
-            }
-            a1
-        }
+    let named_anchor = anchors.iter().find_map(|&anchor| ws.attr_id(ItemId::Cell(anchor)));
+    let has_anonymous_anchors = anchors.iter().any(|&anchor| ws.attr_id(ItemId::Cell(anchor)).is_none());
+    let (a1, a1_id) = match named_anchor {
+        Some(id) => (ws.attr_name(id).to_string(), id),
+        None => fresh_anonymous_attribute(cfg, ws, &mut attributes, 1),
     };
-    mark(&mut in_schema, ws.intern_attr(&a1));
+    in_schema.insert(a1_id);
     schema_attrs.push(a1);
-
-    if anchors.iter().any(|&anchor| ws.attr_id(ItemId::Cell(anchor)).is_none()) {
-        let (anonymous, id) = fresh_anonymous_attribute(cfg, ws, &mut attributes, 1);
-        for &anchor in anchors {
-            let item = ItemId::Cell(anchor);
-            if ws.attr_id(item).is_none() && ws.val(sem, item).is_some() {
-                ws.set_avp_id(item, id);
-            }
-        }
-        mark(&mut in_schema, id);
-        schema_attrs.push(anonymous);
+    if named_anchor.is_some() {
+        named.insert(a1_id, 0);
     }
+
+    let anonymous_anchor = if named_anchor.is_some() && has_anonymous_anchors {
+        let (anonymous, id) = fresh_anonymous_attribute(cfg, ws, &mut attributes, 1);
+        in_schema.insert(id);
+        schema_attrs.push(anonymous);
+        Some(1)
+    } else {
+        None
+    };
+    let anchor_indices = anchors
+        .iter()
+        .map(|&anchor| match (ws.attr_id(ItemId::Cell(anchor)), anonymous_anchor) {
+            (Some(_), _) | (None, None) => 0,
+            (None, Some(index)) => index,
+        })
+        .collect();
 
     visit_schema(cfg.strategy, anchors, ws, |ws, a, rec_idx, pos_idx| {
         let anchor = anchors[a];
@@ -687,30 +695,28 @@ fn construct_schema(
         };
         match ws.attr_id(item) {
             Some(id) => {
-                if !marked(&in_schema, id) {
-                    mark(&mut in_schema, id);
+                if in_schema.insert(id) {
+                    let index = schema_attrs.len();
                     schema_attrs.push(ws.attr_name(id).to_string());
+                    named.insert(id, index);
                 }
             }
             None => {
-                let id = match anon_map.entry(pos_idx) {
-                    std::collections::hash_map::Entry::Vacant(e) => {
-                        let (anon, id) = fresh_anonymous_attribute(cfg, ws, &mut attributes, pos_idx + 1);
-                        e.insert(id);
-                        schema_attrs.push(anon);
-                        mark(&mut in_schema, id);
-                        id
-                    }
-                    std::collections::hash_map::Entry::Occupied(e) => *e.get(),
-                };
-                if ws.val(sem, item).is_some() {
-                    ws.set_avp_id(item, id);
+                if let std::collections::hash_map::Entry::Vacant(entry) = anonymous_positions.entry(pos_idx) {
+                    let (anonymous, id) = fresh_anonymous_attribute(cfg, ws, &mut attributes, pos_idx + 1);
+                    in_schema.insert(id);
+                    let index = schema_attrs.len();
+                    schema_attrs.push(anonymous);
+                    entry.insert(index);
                 }
             }
         }
     });
 
-    Schema::new(schema_attrs)
+    Ok(ExtractionPlan {
+        schema: Schema::new(schema_attrs)?,
+        occurrences: OccurrenceAssociations { named, anonymous_positions, anchors: anchor_indices },
+    })
 }
 
 const PARALLEL_STRUCTURE_MIN: usize = 262_144;
@@ -791,7 +797,7 @@ fn fill_record_job(
     ws: &WorkingState,
     sem: &SemanticsCore,
     anchors: &[usize],
-    index: &[Option<usize>],
+    occurrences: &OccurrenceAssociations,
     missing: &[Option<Text>],
     job: RecordJob,
     values: &mut [Option<Text>],
@@ -806,16 +812,13 @@ fn fill_record_job(
         let recs = ws.rec(anchors[cursor.anchor]).expect("live anchor has records");
         let sequence = recs.get(cursor.record).expect("job record is in range");
         let row = &mut values[out..out + width];
-        for &item in sequence {
-            if let Some(id) = ws.attr_id(item) {
-                if let Some(idx) = index[id as usize] {
-                    if !seen[idx] {
-                        seen[idx] = true;
-                        touched.push(idx);
-                    }
-                    row[idx] = ws.val(sem, item).cloned();
-                }
+        for (position, &item) in sequence.iter().enumerate() {
+            let idx = occurrences.index(ws, cursor.anchor, position, item);
+            if !seen[idx] {
+                seen[idx] = true;
+                touched.push(idx);
             }
+            row[idx] = ws.val(sem, item).cloned();
         }
         if has_missing {
             for idx in 0..width {
@@ -842,18 +845,12 @@ fn generate_records(
     ws: &WorkingState,
     sem: &SemanticsCore,
     anchors: &[usize],
-    schema: Schema,
+    plan: ExtractionPlan,
     executor: Option<&mut ScopedExecutor>,
     mut profile: Option<&mut InterpretProfile>,
 ) -> CoreResult<RecordsetCore> {
+    let ExtractionPlan { schema, occurrences } = plan;
     let width = schema.attributes.len();
-    // Interned attribute id → position in the schema.
-    let mut index: Vec<Option<usize>> = vec![None; ws.attr_count()];
-    for (i, a) in schema.attributes.iter().enumerate() {
-        if let Some(id) = ws.attr_id_of(a) {
-            index[id as usize] = Some(i);
-        }
-    }
     // The missing values of a record depend on the schema only.
     let missing: Vec<Option<Text>> = match &cfg.missing_value_handler {
         None => vec![None; width],
@@ -896,7 +893,7 @@ fn generate_records(
                 pool.install(|| {
                     use rayon::prelude::*;
                     slices.into_par_iter().for_each(|(job, values)| {
-                        fill_record_job(ws, sem, anchors, &index, &missing, job, values);
+                        fill_record_job(ws, sem, anchors, &occurrences, &missing, job, values);
                     });
                 });
                 if detailed {
@@ -907,17 +904,14 @@ fn generate_records(
         }
     }
     let mut rs = RecordsetCore::with_capacity(schema, anchors.len());
-    for &anchor in anchors {
+    for (anchor_index, &anchor) in anchors.iter().enumerate() {
         let Some(recs) = ws.rec(anchor) else { continue };
         for sequence in recs.iter() {
             let r = rs.push_slice(&missing);
             let values = rs.record_mut(r);
-            for &item in sequence {
-                if let Some(id) = ws.attr_id(item) {
-                    if let Some(idx) = index[id as usize] {
-                        values[idx] = ws.val(sem, item).cloned();
-                    }
-                }
+            for (position, &item) in sequence.iter().enumerate() {
+                let idx = occurrences.index(ws, anchor_index, position, item);
+                values[idx] = ws.val(sem, item).cloned();
             }
         }
     }
@@ -960,7 +954,7 @@ mod tests {
                 .collect(),
             ctx_items: vec![CtxItem { s: Text::from("a"), ty: ItemType::Attribute, const_value: None }],
             actions: Vec::new(),
-            action_templates: HashMap::new(),
+            action_templates: std::collections::HashMap::new(),
         }
     }
 
@@ -1205,13 +1199,18 @@ mod tests {
         let b = ws.intern_attr("b");
         ws.set_avp_id(ItemId::Cell(1), b);
         let anchors = ws.live_anchors();
+        let occurrences = OccurrenceAssociations {
+            named: [(ws.attr_id(ItemId::Cell(0)).unwrap(), 0), (b, 1)].into_iter().collect(),
+            anonymous_positions: FxHashMap::default(),
+            anchors: vec![0],
+        };
         let missing = vec![Some(Text::from("missing-a")), Some(Text::from("missing-b")), Some(Text::from("missing-c"))];
         let mut values = vec![None; 3];
         fill_record_job(
             &ws,
             &sem,
             &anchors,
-            &[Some(0), Some(1)],
+            &occurrences,
             &missing,
             RecordJob {
                 start: RecordCursor { anchor: 0, record: 0 },
@@ -1223,6 +1222,82 @@ mod tests {
         assert_eq!(values[0].as_deref(), Some("v0"));
         assert!(values[1].is_none(), "an explicit None is not a missing field");
         assert_eq!(values[2].as_deref(), Some("missing-c"));
+    }
+
+    #[test]
+    fn reused_items_resolve_by_occurrence_without_mutating_avp() {
+        let sem = semantics_with_cells(3);
+        let mut ws = WorkingState::new(false);
+        ws.reserve(sem.cell_items.len(), sem.ctx_items.len());
+        ws.apply_rec(&sem, ItemId::Cell(0), &[ItemId::Cell(1), ItemId::Cell(1)]).unwrap();
+        ws.apply_rec(&sem, ItemId::Cell(2), &[]).unwrap();
+        let anchors = ws.live_anchors();
+        let original: Vec<Option<u32>> = (0..3).map(|i| ws.attr_id(ItemId::Cell(i))).collect();
+
+        let plan = construct_extraction_plan(&InterpreterCfg::default(), &mut ws, &sem, &anchors).unwrap();
+        let rs = generate_records(&InterpreterCfg::default(), &ws, &sem, &anchors, plan, None, None).unwrap();
+
+        assert_recordset_result(
+            &rs,
+            &["$a_1", "$a_2", "$a_3"],
+            &[&[Some("v0"), Some("v1"), Some("v1")], &[Some("v2"), None, None]],
+        );
+        let after: Vec<Option<u32>> = (0..3).map(|i| ws.attr_id(ItemId::Cell(i))).collect();
+        assert_eq!(after, original);
+    }
+
+    #[test]
+    fn public_reused_item_probes_extract_all_occurrences() {
+        let cases = [
+            (
+                "[ [VAL: ()->REC] [VAL: LT->REC] ]",
+                vec!["$a_1", "$a_2"],
+                vec![vec![Some("A"), None], vec![Some("B"), Some("A")]],
+            ),
+            (
+                "[ [VAL: 'X'->REC] [VAL: ('X','X')->REC] ]",
+                vec!["$a_1", "$a_2", "$a_3"],
+                vec![vec![Some("A"), Some("X"), None], vec![Some("B"), Some("X"), Some("X")]],
+            ),
+        ];
+        for (rtl, schema, records) in cases {
+            let pattern = compile(rtl, &BindingsCore::default()).unwrap();
+            let rows = vec![vec![String::from("A"), String::from("B")]];
+            let mut syntax = SyntaxCore::from_rows(rows, None).unwrap();
+            let sem = match_atp(&pattern, &mut syntax, Vec::new()).unwrap().unwrap();
+            let rs = interpret(&InterpreterCfg::default(), &syntax, &sem, None).unwrap().recordset;
+            assert_eq!(rs.schema.attributes, schema);
+            let actual: Vec<Vec<Option<&str>>> = rs.records().map(|r| r.iter().map(|v| v.as_deref()).collect()).collect();
+            assert_eq!(actual, records);
+        }
+    }
+
+    #[test]
+    fn parallel_occurrence_resolution_matches_sequential() {
+        let n = PARALLEL_RECORD_MIN;
+        let sem = semantics_with_cells(n + 1);
+        let build_state = || {
+            let mut ws = WorkingState::new(false);
+            ws.reserve(sem.cell_items.len(), sem.ctx_items.len());
+            for anchor in 0..n {
+                ws.apply_rec(&sem, ItemId::Cell(anchor), &[ItemId::Cell(n)]).unwrap();
+            }
+            ws
+        };
+        let mut sequential_ws = build_state();
+        let sequential = extract_recordset(&InterpreterCfg::default(), &mut sequential_ws, &sem, None, None).unwrap();
+        let mut parallel_ws = build_state();
+        let cfg = InterpreterCfg { num_threads: 4, ..Default::default() };
+        let (parallel, profile) = std::thread::scope(|scope| {
+            let mut executor = ScopedExecutor::new(scope, 4);
+            let mut profile = InterpretProfile::new(true);
+            let rs = extract_recordset(&cfg, &mut parallel_ws, &sem, Some(&mut executor), Some(&mut profile)).unwrap();
+            drop(executor);
+            (rs, profile)
+        });
+
+        assert_eq!(sequential, parallel);
+        assert!(profile.jobs > 1);
     }
 
     #[test]
