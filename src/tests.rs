@@ -44,6 +44,18 @@ fn conformance_positive_canonical_and_fixed_point() {
 }
 
 #[test]
+fn explicit_subrow_structure_survives_serialization() {
+    let bindings = BindingsCore::default();
+    let original = compile("[ { [VAL] } { [VAL] } ]", &bindings).unwrap();
+    let serialized = serialize(&original).unwrap();
+    let reparsed = compile(&serialized, &bindings).unwrap();
+    assert_eq!(reparsed, original);
+
+    let implicit = compile("[ [VAL] [VAL] ]", &bindings).unwrap();
+    assert!(!serialize(&implicit).unwrap().contains("{ "));
+}
+
+#[test]
 fn conformance_negative_rejected() {
     let bindings = BindingsCore::default();
     let dir = corpus().join("negative");

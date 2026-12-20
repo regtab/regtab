@@ -336,7 +336,7 @@ def test_quantifier_small_n():
         Quantifier.exactly(-1)
     # {1} is equivalent to no quantifier, {0} matches nothing
     assert AtpToRtlSerializer.serialize(RtlCompiler.compile("[ [VAL]{1} [VAL]{0} { [BLANK]* }{1} ]")) == \
-        "[ [ VAL ]{1} [ VAL ]{0} { [ BLANK ]* }{1} ]"
+        "[ { [ VAL ]{1} [ VAL ]{0} } { [ BLANK ]* }{1} ]"
     with pytest.raises(RtlCompileError):
         RtlCompiler.compile("[ [VAL]{-1} ]")
     err = None
